@@ -5,7 +5,9 @@
 **Status: phase 1 built and benchmarked (2026-12-19). Public MIT
 repo and PyPI package (`skillsentry-cli`); the hosted watch/badge
 layer is designed only and stays off until after the author's move
-to India.**
+to India. The local guard/watch agent layer (`guard` + polling
+`watch`, below) is built locally (2026-12-19) and not yet in a
+published release.**
 
 **Install:** `pip install skillsentry-cli` — plus the engine:
 SkillSentry runs on SkillScan 0.10.4 exactly (clone
@@ -46,9 +48,11 @@ what was checked, by which scanner version, and what was NOT covered.
 
 ## Measured results (our own numbers, nothing else)
 
-- Test suite: **43 tests, all passing** — per-class fix + abstain
+- Test suite: **50 tests, all passing** — per-class fix + abstain
   cases, proof-loop must-never-clear traps, pipeline routing
-  (including combination quarantine), lock/watch/badge.
+  (including combination quarantine), lock/watch/badge, and the
+  guard agent (full cycle, no-change second cycle, quarantine
+  immutability, overdue-pin re-verification, watch loop).
 - Benchmark (152 generated cases; `benchmarks/RESULTS.md`):
   patch precision 100% (120/120 patched outcomes, construction-
   checked), remediation recall 100% (120/120), must-abstain 100%
@@ -67,11 +71,34 @@ what was checked, by which scanner version, and what was NOT covered.
 skillsentry scan <skill>                      # classify + gate, no edits
 skillsentry remediate <skill> [--out DIR] [--evidence FILE] [--pin]
 skillsentry pin <skill> [--store DIR]         # write skill.lock
+skillsentry guard <skills-dir> [--evidence FILE] [--report-only]
+skillsentry watch <skills-dir> [--interval N] # poll; re-run guard on change
 skillsentry watch <skill> --lock FILE         # diff vs the lock
 skillsentry badge <lock-file> [--store DIR]   # local prototype only
 skillsentry revoke <attestation-id> --by NAME --reason TEXT
 skillsentry verify-badge <attestation-file> [--skill DIR]
 ```
+
+## The guard agent
+
+`guard` runs one agent cycle over a directory of installed skills:
+inventory, scan each new/changed skill with the unchanged engine,
+remediate only the provable classes — on a staged copy, proved by
+re-scan, and only then applied to the installed tree — update each
+skill's pin, and write a JSON + text report (new / changed / clean /
+remediated with before → after verdicts / quarantined /
+re-verified / needs-a-human). Unchanged skills are not re-scanned
+(a state file tracks content hashes); a pin past its re-verify-by
+date is re-verified anyway and reported as overdue. `watch`
+(without `--lock`) polls the directory and re-runs the cycle when a
+skill's content changes or a pin comes due. `--report-only` shows
+what the agent would do and changes nothing.
+
+The agent inherits every hard rule below: quarantined skills are
+listed and left byte-identical, never cleaned; flag-only findings,
+abstentions, and failed proofs go to the report's needs-a-human
+list, untouched; an exceptions file in a tree voids its pin and
+blocks the agent from remediating or pinning that tree.
 
 Exit codes mirror SkillScan's (0/1/2/3). Offline by default, stdlib
 only, no network calls in the core path. Facts SkillSentry cannot

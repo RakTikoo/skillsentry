@@ -207,13 +207,18 @@ never cleaned into something installable.
   descriptions, and provenance — behaviour surface, not just text —
   and any change is an alert, never an auto-accept.
 
-### 22. Watch triggers: tools/list changes + re-verify-by expiry — **next**
-- **Pain:** a pin checked once goes quietly stale; mid-session
-  tool-description mutation is invisible to install-time checks.
-- **Why:** research A2/A3 — re-scan on every `tools/list` change,
-  and scheduled re-verification when a lock's re-verify-by date
-  passes, with Renovate-style grouped update reports instead of
-  per-change noise.
+### 22. Watch triggers: content change + re-verify-by expiry — **built** (local, 2026-12-19)
+- **Pain:** a pin checked once goes quietly stale; a skill edited
+  in place is invisible to install-time checks.
+- **Why:** the guard agent (`skillsentry/agent.py`) — `guard` runs
+  one cycle over a skills directory and `watch` (no `--lock`) polls
+  it: a cycle re-runs when any skill's content hash changes or any
+  pin's re-verify-by date passes, and overdue pins are re-scanned
+  and reported as OVERDUE even when nothing changed. Unchanged
+  skills are not re-scanned (state file with content hashes).
+  Still open from the original item: mid-session `tools/list`
+  change triggers (a runtime surface — item 26) and Renovate-style
+  grouped update reports.
 
 ### 23. Secret-rotation verification workflow — **next**
 - **Pain:** "moved to env" leaves the leaked key live; rotation is
@@ -262,11 +267,16 @@ never cleaned into something installable.
 
 ## 6. Front doors & integrations
 
-### 28. CLI (scan / remediate / pin / watch / badge / revoke / verify-badge) — **built**
+### 28. CLI (scan / remediate / pin / guard / watch / badge / revoke / verify-badge) — **built**
 - **Pain:** remediation that can't run in a terminal can't run in
   CI, a hook, or a script — the places skills actually get installed.
 - **Why:** stdlib-only, offline, exit codes mirroring the engine;
-  report-only by default, writes only to a copy/branch.
+  report-only by default, writes only to a copy/branch. The `guard`
+  cycle is the one deliberate exception to "writes only to a copy":
+  it patches a staged copy, proves it by re-scan, and only then
+  applies it to the installed tree — quarantines and everything
+  unproven stay untouched and are reported for a human. `guard
+  --report-only` restores the writes-nothing behaviour.
 
 ### 29. GitHub Action / PR bot for skill authors — **next**
 - **Pain:** authors hear about findings at *install* time — from
@@ -432,7 +442,9 @@ never cleaned into something installable.
 
 ---
 
-*Counts (by the phase tags above): built 16 · next 13 · later 9 ·
+*Counts (by the phase tags above): built 17 · next 12 · later 9 ·
 hosted-layer 9 · speculative 1 · total 48. (Item 43's local
 prototype is built; the item is counted once, as hosted-layer,
-because production signing is the feature.)*
+because production signing is the feature. Item 22's local
+guard/watch loop is built 2026-12-19; the hosted continuous watch
+service remains item 42.)*
