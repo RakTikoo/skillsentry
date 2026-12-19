@@ -3,7 +3,9 @@
   skillsentry scan <path> [--format text|json]
   skillsentry remediate <path> [--out DIR] [--evidence FILE] [--pin] [--format ...]
   skillsentry pin <path> [--store DIR]
-  skillsentry watch <path> --lock FILE [--store DIR]
+  skillsentry guard <skills-dir> [--evidence FILE] [--report-only] [--format ...]
+  skillsentry watch <skills-dir> [--interval N] [--evidence FILE]   (agent loop)
+  skillsentry watch <path> --lock FILE [--store DIR]                (single-skill re-verify)
   skillsentry badge <lock-file> [--store DIR]
   skillsentry revoke <attestation-id> --by NAME --reason TEXT [--store DIR]
   skillsentry verify-badge <attestation-file> [--skill PATH] [--store DIR]
@@ -22,6 +24,7 @@ import sys
 from pathlib import Path
 
 from . import __version__
+from .agent import guard_exit_code, render_guard_text, run_guard_cycle, watch_loop
 from .badge import issue_badge, revoke_badge, verify_badge
 from .engine import EngineError, locate_engine
 from .lockfile import build_lock, default_store
@@ -63,10 +66,31 @@ def main(argv: list[str] | None = None) -> int:
     p_pin.add_argument("path")
     p_pin.add_argument("--store")
 
-    p_watch = sub.add_parser("watch", help="re-verify a skill against its lock")
+    p_guard = sub.add_parser(
+        "guard", help="one agent cycle over a directory of installed skills: "
+                      "inventory, scan, remediate (proven only), pin, report")
+    p_guard.add_argument("path", help="directory whose subdirectories are installed skills")
+    p_guard.add_argument("--evidence", help="skillsentry-evidence/1 JSON with "
+                                            "publisher/registry facts for pinning classes")
+    p_guard.add_argument("--report-only", action="store_true",
+                         help="scan and report what the agent would do; change nothing")
+    p_guard.add_argument("--store")
+    p_guard.add_argument("--state", help="guard state file (default: <store>/guard-state.json)")
+    p_guard.add_argument("--out", help="report output directory (default: <store>/guard-reports)")
+    p_guard.add_argument("--format", choices=("text", "json"), default="text")
+
+    p_watch = sub.add_parser(
+        "watch", help="with --lock: re-verify one skill against its lock; "
+                      "without: poll a skills directory and re-run the guard "
+                      "cycle when a skill changes or a pin comes due")
     p_watch.add_argument("path")
-    p_watch.add_argument("--lock", required=True)
+    p_watch.add_argument("--lock", help="lock file for single-skill re-verification")
+    p_watch.add_argument("--interval", type=float, default=30.0,
+                         help="poll interval in seconds for the agent loop (default 30)")
+    p_watch.add_argument("--evidence", help="skillsentry-evidence/1 JSON (agent loop)")
     p_watch.add_argument("--store")
+    p_watch.add_argument("--state", help="guard state file (agent loop)")
+    p_watch.add_argument("--out", help="report output directory (agent loop)")
 
     p_badge = sub.add_parser("badge", help="issue a signed attestation from a lock (prototype)")
     p_badge.add_argument("lock")
@@ -124,6 +148,36 @@ def main(argv: list[str] | None = None) -> int:
             for r in outcome.refusals:
                 print(f"  - {r}")
             return 2
+        if args.command == "guard":
+            evidence = Evidence.load(Path(args.evidence) if args.evidence else None)
+            report = run_guard_cycle(
+                engine, Path(args.path), store, evidence=evidence,
+                state_path=Path(args.state) if args.state else None,
+                out_dir=Path(args.out) if args.out else None,
+                report_only=args.report_only)
+            print(render_json(report) if args.format == "json"
+                  else render_guard_text(report))
+            print(f"Reports: {report['report_files']['json']}")
+            return guard_exit_code(report)
+        if args.command == "watch" and not args.lock:
+            evidence = Evidence.load(Path(args.evidence) if args.evidence else None)
+
+            def _show(report: dict) -> None:
+                print(render_guard_text(report))
+                print(f"Reports: {report['report_files']['json']}\n", flush=True)
+
+            print(f"Watching {args.path} every {args.interval:g}s — Ctrl-C to stop.")
+            try:
+                cycles = watch_loop(
+                    engine, Path(args.path), store, interval=args.interval,
+                    evidence=evidence,
+                    state_path=Path(args.state) if args.state else None,
+                    out_dir=Path(args.out) if args.out else None,
+                    on_cycle=_show)
+            except KeyboardInterrupt:
+                print("\nWatch stopped.")
+                return 0
+            return 0 if cycles else 3
         if args.command == "watch":
             result = run_watch(engine, Path(args.path), Path(args.lock), store)
             print(json.dumps(result, indent=2))
