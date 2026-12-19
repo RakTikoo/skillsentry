@@ -1,7 +1,17 @@
 # SkillSentry
 
-**Status: phase 1 built and benchmarked locally (2026-12-19).
-Local repo only; not published, no push, no launch (H-1B gate).**
+**Status: phase 1 built and benchmarked (2026-12-19). Public MIT
+repo and PyPI package (`skillsentry-cli`); the hosted watch/badge
+layer is designed only and stays off until after the author's move
+to India.**
+
+**Install:** `pip install skillsentry-cli` — plus the engine:
+SkillSentry runs on SkillScan 0.10.4 exactly (clone
+[RakTikoo/skillscan](https://github.com/RakTikoo/skillscan) and set
+`SKILLSENTRY_SKILLSCAN_SRC` to its path, or have `skillscan` on
+PATH). No other engine version is accepted, and there is no
+fallback scanner: if 0.10.4 cannot be found, SkillSentry stops and
+says so.
 
 SkillSentry is the agentic evolution of SkillScan: SkillScan *checks*,
 SkillSentry *fixes, re-proves, pins, and watches*.

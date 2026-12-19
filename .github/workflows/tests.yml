@@ -1,0 +1,28 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+jobs:
+  unittest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check out the SkillScan engine (SkillSentry's dependency)
+        uses: actions/checkout@v4
+        with:
+          repository: RakTikoo/skillscan
+          # Pinned to the v0.10.4 tag commit: SkillSentry's proofs and
+          # pins are bound to engine 0.10.4 (RT-V6). Bump deliberately,
+          # with the suite green, when the engine version moves.
+          ref: aacf0726f388b41222870e8e98de0b302d280246
+          path: skillscan-engine
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Run test suite (stdlib only, no installs)
+        env:
+          SKILLSENTRY_SKILLSCAN_SRC: ${{ github.workspace }}/skillscan-engine
+        run: python3 -m unittest discover -s tests -v

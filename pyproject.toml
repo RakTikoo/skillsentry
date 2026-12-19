@@ -1,0 +1,31 @@
+[build-system]
+requires = ["setuptools>=61"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "skillsentry-cli"
+version = "0.1.0"
+description = "Remediation layer on SkillScan: fixes the mechanical security problems in AI-agent skills, re-proves each fix with the unchanged scanner, pins the vetted version, and watches it."
+readme = "README.md"
+license = { text = "MIT" }
+requires-python = ">=3.10"
+authors = [
+    { name = "RakTikoo" },
+]
+keywords = ["agent-skills", "mcp", "security", "remediation", "skillscan", "supply-chain"]
+classifiers = [
+    "License :: OSI Approved :: MIT License",
+    "Programming Language :: Python :: 3",
+    "Topic :: Security",
+]
+
+[project.urls]
+Homepage = "https://github.com/RakTikoo/skillsentry"
+Repository = "https://github.com/RakTikoo/skillsentry"
+Issues = "https://github.com/RakTikoo/skillsentry/issues"
+
+[project.scripts]
+skillsentry = "skillsentry.cli:main"
+
+[tool.setuptools.packages.find]
+include = ["skillsentry*"]
