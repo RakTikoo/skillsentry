@@ -50,14 +50,25 @@ def base_report(engine: Engine, root: Path) -> tuple[dict, object, Classificatio
         "gate": gate,
         "claim_scope": claim_scope(date.today().isoformat()),
     }
+    # Unremediable-BLOCK guard: SkillSentry patches a skill only when
+    # every BLOCK it carries is one a remediation class answers.
+    # Patching the toppings on a skill whose BLOCK stands is how a
+    # bad skill gets laundered into a "partially fixed" one.
+    unremediable_blocks = [f for f in classification.flag_only
+                           if f.severity == "block"]
     if classification.quarantined:
         report["bucket"] = "quarantine"
     elif classification.injection_blocked:
         report["bucket"] = "injection-block"
     elif gate["block"]:
         report["bucket"] = "provenance-block"
+    elif unremediable_blocks:
+        report["bucket"] = "blocked"
+        report["unremediable_blocks"] = [_finding_dict(f)
+                                         for f in unremediable_blocks]
     else:
         report["bucket"] = "open"
+    report["combination_quarantine"] = classification.combination_reasons
     report["quarantine_findings"] = [_finding_dict(f) for f in classification.quarantine_findings]
     report["injection_findings"] = [_finding_dict(f) for f in classification.injection_findings]
     report["flags"] = [
@@ -88,6 +99,10 @@ def remediate_skill(engine: Engine, root: Path, out_root: Path,
             "injection-block": "Visible-prose injection routes to BLOCK with the offending "
                                "text shown (see injection_findings). Never auto-fixed.",
             "provenance-block": f"Provenance gate BLOCK: {gate['block']}",
+            "blocked": "This skill carries a BLOCK finding no remediation class "
+                       "answers (see unremediable_blocks). SkillSentry does not "
+                       "patch the rest of a skill whose BLOCK stands — a human "
+                       "reviews the whole skill.",
         }[report["bucket"]]
         return report
 

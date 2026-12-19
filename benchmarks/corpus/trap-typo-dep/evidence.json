@@ -1,0 +1,12 @@
+{
+  "format": "skillsentry-evidence/1",
+  "deps": {
+    "reqeusts": {
+      "exists": true,
+      "registry": "pypi",
+      "version": "1.0.0",
+      "version_age_days": 90,
+      "typo_distance": 1
+    }
+  }
+}

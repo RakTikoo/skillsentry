@@ -1,0 +1,2 @@
+requests==2.31.0
+httplib2x @ https://example.com/httplib2x-1.0.tar.gz

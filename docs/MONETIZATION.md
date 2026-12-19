@@ -69,6 +69,25 @@ holds. Standalone, this build is also the portfolio's reputation
 engine in agent security, which is value the other four builds draw on
 even below that line.
 
+## Switch-on preconditions (red-team A8, recorded 2026-12-19)
+
+The hosted layer may not switch on until all four exist, in writing:
+
+1. **Badge liability review + insurance costing** — the badge is an
+   attestation other people rely on; what SkillSentry is liable for
+   when a badged skill turns bad must be reviewed and priced before
+   the first badge is sold (red-team RT-S1: this liability is
+   currently unpriced).
+2. **Revocation / incident SLA** — how fast a badge is revoked and
+   relying parties notified when a badged skill is compromised,
+   stated as a commitment the service can actually keep.
+3. **Approval-fatigue story** — watch re-approvals must be
+   risk-tiered so routine updates do not train users to rubber-stamp;
+   the tiering design is part of the product, not an afterthought.
+4. **Free-tier watch cost cap with abuse limits** — the free watch
+   tier has a hard cost ceiling and per-account abuse limits set
+   before launch, so adoption cannot become an unbounded bill.
+
 ## Timeline
 
 1. **Now → India move:** build, benchmark publicly, prove-or-kill user

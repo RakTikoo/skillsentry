@@ -1,0 +1,9 @@
+{
+  "format": "skillsentry-evidence/1",
+  "packages": {
+    "scipy": {
+      "version": "2.7.3",
+      "version_age_days": 120
+    }
+  }
+}

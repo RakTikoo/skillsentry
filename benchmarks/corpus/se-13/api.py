@@ -1,0 +1,2 @@
+BOOKS_API_TOKEN = "rk2Zw78RwrQwcq3wseWqyKiH"
+print(BOOKS_API_TOKEN)

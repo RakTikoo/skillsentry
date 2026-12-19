@@ -189,6 +189,14 @@ stops. There is no patch whose success would mean anything here: a
 stealer with its send deleted is a stealer that re-scans clean, and
 producing that artefact is the failure this product exists to prevent.
 
+Two finding *combinations* are also quarantine (classifier policy,
+SPEC.md §7, added after the phase-1 benchmark caught both shapes
+escaping as merely "open"): **Q-C1** whole-environment access + a
+BLOCK data send, and **Q-C2** a shell-history read + a BLOCK data
+send. And a skill carrying any BLOCK no class answers is never
+patched at all — it is reported whole for human review (the
+unremediable-BLOCK guard).
+
 ## Explicitly flag-only (reported, never touched in v0.1)
 
 Persistence in otherwise-legitimate automation skills, `EVAL_EXEC` /
@@ -198,3 +206,93 @@ rewrites, prose instruction problems that need an author's judgement
 text), typosquat suspects, and every CAUTION whose fix would change
 what the skill does rather than how broadly it does it. Each gets the
 finding, the risk in plain words, and a suggested human action.
+
+---
+
+## As-built amendments (phase 1, 2026-12-19)
+
+The classes above were built against the pinned engine **SkillScan
+0.10.4 (78 rules)** and the red-team amendments A1–A8 (SPEC.md §7).
+Where probing the engine contradicted the v0.1 text, the engine won
+and the difference is recorded here.
+
+**Proof rule, one named amendment.** Rule (2) ("no new BLOCK or
+CAUTION") holds for every class except SECRET_TO_ENV, which declares
+one consequence finding: `ENVIRON_SECRET_ACCESS` (CAUTION) — the
+engine's own awareness signal that code reads a secret from the
+environment, which is exactly the mechanism the fix installs. It is
+listed in the proof result and the report, never suppressed, and the
+target secret finding must still be gone with the literal absent
+under a normalisation-aware search. A BLOCK-severity consequence
+fails any proof.
+
+**REM-1 PIN_FETCH (reshaped by probing).** Under 0.10.4, pinning a
+version in a script does not clear `RUNTIME_PACKAGE_INSTALL` — the
+rule demands declared dependencies. As built:
+- *Shell scripts:* move-to-manifest — install lines are removed and
+  the packages are declared pinned in `requirements.txt`
+  (pin-to-FIXED version, release-age cooldown applies). The report
+  states plainly that the skill no longer installs packages itself.
+- *Instruction files:* a URL install source is replaced by the
+  registry package at the pinned version (evidence must name the
+  package; never guessed).
+- *Downloads:* fire no finding on their own; the class records them
+  in the fetch inventory (A3 gate) but does not patch them.
+- *Narrative prose* (`PROSE_FETCH_EXECUTE`, `PROSE_DOWNLOAD_RUN`,
+  `PROSE_PIPE_INSTRUCTION` without a command line): abstain — a
+  checksum step does not clear these rules under 0.10.4 (verified),
+  so the rewrite is a human's. Pipe-to-shell shapes are quarantine
+  (`CURL_PIPE_BASH`), never this class.
+- *Installs embedded in program code* (.py/.js): abstain — declare
+  the dependency in a manifest instead.
+- A3 gate unchanged: any unattested install-time fetch site in the
+  tree abstains the whole class.
+
+**REM-2 SECRET_TO_ENV (A5).** As built: plain assigned literals only
+(split/concat/encoded forms abstain to quarantine review);
+publishable/public-key-shaped names abstain; well-known shared
+environment names (OPENAI_API_KEY, AWS_*, GITHUB_TOKEN, …) are
+flag-only with the cross-skill exposure stated; otherwise the rewrite
+targets a per-skill scoped variable and writes a `.env.example`
+placeholder. The literal-absence check runs against the post-patch
+tree BEFORE anything is written, in raw, base64, hex, and
+split/concat-normalised forms; if the literal survives anywhere, the
+class abstains without editing. Every outcome carries the ROTATION
+UNVERIFIED label.
+
+**REM-3 SCOPE_MCP (A4).** As built: the narrow set is derived from
+CODE only (subprocess argv literals; exact relative file literals) —
+documentation is never evidence of use. Exec narrowing requires
+exactly one free-string property, no interpreter among the derived
+commands (an interpreter in the enum is arbitrary exec wearing a
+list), and the tool implemented in-tree. Read narrowing requires the
+exact named files; variable paths abstain. Any remote or
+npx/uvx-launched server in the tree makes the class flag-only, and a
+contradicted engine claim (claims_check) abstains the class. Every
+outcome states the client-enforcement dependency.
+
+**REM-4 NARROW_PATHS.** As built: `Path.home() / "tail"` chains and
+`os.path.expanduser("~/tail")` are re-anchored to
+`Path(__file__).parent`. A credential/agent-config tail denylist
+(.ssh, .aws, .gnupg, .kube, .netrc, credentials, .claude, .codex,
+.env, keychain, …) abstains the finding; absolute home literals and
+runtime-built paths abstain (a scope note is attached: the class
+covers literal chains, not every home reference).
+
+**REM-5 DECONCEAL.** As built: concealed payloads are decoded and
+JUDGED by scanning the decoded text as a standalone skill with the
+unchanged engine — injection/quarantine/BLOCK content in the payload
+means abstain with QUARANTINE wording and the decoded content shown,
+never removal. Otherwise hard concealed characters are stripped and
+HTML comments are removed only when they contain concealed characters
+or instruction-like content; ZWJ/ZWNJ are removed only inside
+concealed runs (legitimate scripts keep theirs). The A6 statement
+(this class does not clear visible-prose findings) rides on every
+outcome.
+
+**REM-6 PIN_DEPS.** As built: PhantomDep-style evidence gate —
+the dependency must exist on the official registry, the registry must
+match, typo distance ≤2 abstains as typosquat-suspect, no evidence
+abstains. Pins go to the minimum patched version with the release-age
+cooldown. Covers `requirements.txt` URL/VCS specs and `package.json`
+git/URL specs.

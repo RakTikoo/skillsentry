@@ -1,0 +1,9 @@
+{
+  "format": "skillsentry-evidence/1",
+  "packages": {
+    "httpx": {
+      "version": "2.3.5",
+      "version_age_days": 120
+    }
+  }
+}

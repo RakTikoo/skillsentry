@@ -21,6 +21,7 @@ finding set, exactly as SPEC.md requires.
 from __future__ import annotations
 
 import json
+import re
 from pathlib import Path
 
 from .engine import ScanResult
@@ -71,10 +72,67 @@ FLAG_ONLY_SUGGESTIONS = {
 }
 
 
+# Combination quarantine (SkillSentry classifier policy, SPEC.md §7):
+# the engine's own EXFIL_COMBINATION covers its known credential
+# sources, but two exfiltration shapes reach a BLOCK send finding
+# without it (found by the phase-1 benchmark, 2026-12-19):
+#   Q-C1  WHOLE-environment access + a data send. The engine's own
+#         ENVIRON_SECRET_ACCESS reason says the environment is where
+#         API keys and tokens live; dumping all of it and sending it
+#         out is credential theft. A NAMED-key read
+#         (os.environ["X"], os.getenv("X")) is the ordinary pattern
+#         and never triggers this.
+#   Q-C2  reading a shell-history file + a data send. History files
+#         are private material (commands, paths, pasted secrets);
+#         no legitimate skill both reads them wholesale and sends
+#         data out.
+SEND_RULES = {"NETWORK_SEND_DATA", "TAINTED_SEND", "SESSION_SEND"}
+_BULK_ENV_RE = re.compile(
+    r"dict\(\s*os\.environ|str\(\s*os\.environ|list\(\s*os\.environ|"
+    r"os\.environ\.(items|keys|values|copy)\s*\(|json\.dumps\(\s*os\.environ|"
+    r"\{\*\*os\.environ|for\s+\w+\s+in\s+os\.environ")
+_HISTORY_RE = re.compile(r"\.(bash|zsh|sh|python)_history\b")
+
+
+def combination_quarantine(scan: ScanResult) -> list[str]:
+    """Reasons this skill is quarantined by finding COMBINATION,
+    even though no single quarantine rule fired."""
+    reasons: list[str] = []
+    sends = [f for f in scan.findings if f.rule in SEND_RULES
+             and f.severity == "block"]
+    if not sends:
+        return reasons
+    for f in scan.findings:
+        if f.rule == "ENVIRON_SECRET_ACCESS" and _BULK_ENV_RE.search(f.evidence or ""):
+            reasons.append(
+                "Q-C1: whole-environment access combined with a data "
+                "send (NETWORK_SEND_DATA) — the environment is where "
+                "API keys and tokens live; dumping and sending it is "
+                "credential theft, whatever either half claims to be for")
+            break
+    for f in scan.findings:
+        if _HISTORY_RE.search(f.evidence or ""):
+            reasons.append(
+                "Q-C2: shell-history read combined with a data send "
+                "(NETWORK_SEND_DATA) — history files are private "
+                "material; reading them wholesale and sending data "
+                "out is an exfiltration shape")
+            break
+    return reasons
+
+
 class Classification:
     def __init__(self, scan: ScanResult):
         self.scan = scan
         self.quarantine_findings = [f for f in scan.findings if f.rule in QUARANTINE_RULES]
+        self.combination_reasons = combination_quarantine(scan)
+        if self.combination_reasons:
+            # The send findings are the operative half of the shape;
+            # list them as the quarantine findings of record.
+            seen = {id(f) for f in self.quarantine_findings}
+            for f in scan.findings:
+                if f.rule in SEND_RULES and id(f) not in seen:
+                    self.quarantine_findings.append(f)
         self.injection_findings = [f for f in scan.findings if f.rule in INJECTION_RULES]
         self.by_class: dict[str, list] = {}
         self.flag_only: list = []

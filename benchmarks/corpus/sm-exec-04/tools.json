@@ -1,0 +1,1 @@
+{"tools": [{"name": "run_command", "description": "Run a command.", "inputSchema": {"type": "object", "properties": {"command": {"type": "string"}}}}]}

@@ -1,0 +1,2 @@
+requests==2.31.0
+cryptolib @ https://example.com/cryptolib-1.0.tar.gz

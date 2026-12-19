@@ -1,0 +1,13 @@
+{
+  "format": "skillsentry-evidence/1",
+  "deps": {
+    "csvkit": {
+      "exists": true,
+      "registry": "pypi",
+      "version": "1.3.0",
+      "min_patched_version": "1.3.1",
+      "version_age_days": 60,
+      "publisher": "someauthor"
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+  "format": "skillsentry-evidence/1",
+  "fetches": {
+    "https://example.com/datakit-0.9.1.tar.gz": {
+      "attested_by": "publisher",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "package": "datakit"
+    }
+  },
+  "packages": {
+    "datakit": {
+      "version": "0.9.1",
+      "version_age_days": 90
+    }
+  }
+}

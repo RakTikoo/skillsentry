@@ -1,0 +1,2 @@
+requests==2.31.0
+parselib @ https://example.com/parselib-1.0.tar.gz

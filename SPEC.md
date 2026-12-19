@@ -152,3 +152,110 @@ against the best existing alternatives, adversarial corpora (including
 a must-abstain corpus of malicious skills that must *never* come out
 patched-and-clean), correctness before features, our own measured
 numbers only, nothing false claimed, nothing false blocked.
+
+## 7. Amendments — phase-1 build (2026-12-19)
+
+Spec v0.1 above stands except where this section amends it. The
+amendments come from two sources: the hostile design review
+(`docs/RED_TEAM.md`, 9 Critical / 23 Major / 7 Minor; its §6 lists
+eight minimal amendments, A1–A8, all folded into the build) and
+direct probing of the pinned engine during the build.
+
+**Engine pin (red-team RT-V6).** "The unchanged scanner" now names
+one: **SkillScan 0.10.4, 78 rules**, consumed from its source tree or
+installed package, never vendored. SkillSentry refuses to run against
+any other engine version — verdicts are only comparable within one
+rule set, and a silent rule-set change would rot every pin.
+
+**A1 — behaviour is never claimed.** Every patch is labelled
+"pattern removed — behaviour UNVERIFIED". Patch precision in the
+benchmark is a construction-correctness measure, never a behaviour
+claim. A full behaviour gate (sandbox detonation) remains a later
+phase and can only add evidence, never override a verdict.
+
+**A2 — pins.** Pins refuse on `SCAN_INCOMPLETE`; the pin covers the
+resolved tree (symlink targets and permission bits included) via the
+engine's own pinwatch (see ARCHITECTURE.md — consumed, not
+re-implemented); the pin store lives OUTSIDE the skill tree;
+`skill.lock` wraps the pinwatch pin and adds description/annotation
+hashes, provenance, claim scope, a re-verify-by date (+30 days), and
+the release-age cooldown. A rule-set change is reported as "the
+scanner changed, not the skill."
+
+**A3 — fetch pins need attestation.** PIN_FETCH runs a whole-tree
+fetch inventory first; any install-time fetch site without
+publisher/registry-attested evidence makes the class abstain. A
+first-fetch self-computed hash is labelled unverified, never trusted.
+Pins are called "provenance-pinned", never "vetted".
+
+**A4 — MCP narrowing is local-only.** SCOPE_MCP narrows only in-tree,
+pinned, local servers. npx/uvx-launched and remote servers are
+flag-only in v0.1. Every narrowing report states that the declaration
+binds only if the MCP client enforces tool declarations.
+
+**A5 — secrets are per-skill scoped.** SECRET_TO_ENV rewrites to a
+per-skill scoped variable, never a broad shared environment name
+(shared names are flag-only, with the cross-skill exposure stated).
+The post-patch check for the literal is normalisation-aware (raw,
+base64, hex, split/concat forms). Every secret outcome is labelled
+"ROTATION UNVERIFIED".
+
+**A6 — claim scoping on every artefact.** Every report, lock, and
+badge carries: scanner name + version, date, the exact claim
+("static patterns checked by SkillScan@0.10.4 on <date>"), and the
+surfaces NOT covered (prose meaning, runtime behaviour, remote
+server code, fetched content, behaviour preservation). The pipeline
+is deterministic and public, so it is attacker-testable; nothing
+SkillSentry issues claims "safe".
+
+**A7 — override constitution.** Quarantine release needs a named
+human, a recorded reason, and an expiry, in an append-only log. Team
+policy may narrow, never widen. The presence of a SkillScan
+exceptions file in a skill tree VOIDS its pin and badge.
+
+**A8 — switch-on preconditions** for the paid layer are recorded in
+MONETIZATION.md (badge liability review, revocation/incident SLA,
+approval-fatigue story, free-tier watch cost cap).
+
+**Engine-probing corrections (the spec was grounded in SkillScan
+0.6.0; 0.10.4 measures differently, verified by probing):**
+
+- In code/scripts, `RUNTIME_PACKAGE_INSTALL` fires for ANY runtime
+  install, pinned or not — the rule demands dependencies be *declared
+  up front*. PIN_FETCH therefore does move-to-manifest for shell
+  scripts (install lines removed; dependencies declared pinned in
+  `requirements.txt`) instead of pin-in-place. In instruction files,
+  URL installs are replaced by the registry package at a pinned
+  version, which the engine does accept.
+- A download on its own fires no finding, and adding a checksum step
+  does NOT clear `PROSE_DOWNLOAD_RUN`. Narrative download-and-run
+  prose is therefore abstain-only (human rewrite suggested, never
+  applied). Pipe-to-shell in instruction files co-fires
+  `CURL_PIPE_BASH` and is quarantine-bucketed before PIN_FETCH runs.
+- Reading a secret from the environment fires the engine's own
+  awareness signal `ENVIRON_SECRET_ACCESS` (CAUTION). SECRET_TO_ENV's
+  proof therefore declares exactly one named *consequence finding*:
+  it is printed in the proof result and every report, never hidden,
+  and a BLOCK-severity consequence would still fail the proof. This
+  amends proof rule (2) for this one named case; all other classes
+  allow zero new findings. See REMEDIATION_CLASSES.md.
+
+**Combination quarantine + the unremediable-BLOCK guard (found by
+the phase-1 benchmark, 2026-12-19).** The first benchmark run caught
+two stealer shapes the engine scores as BLOCK without firing any
+single quarantine rule: a whole-environment dump sent out, and a
+shell-history read sent out (the engine's `EXFIL_COMBINATION` covers
+its known credential sources; these two reads are not among them).
+The classifier — SkillSentry's own layer, over engine findings —
+therefore quarantines two stated combinations: **Q-C1** whole-
+environment access (`dict(os.environ)`, `.items()/.keys()/.values()`,
+etc. in the finding evidence) + a BLOCK data send; **Q-C2** a
+shell-history read (`.bash_history` / `.zsh_history` / … in finding
+evidence) + a BLOCK data send. A named-key environment read
+(`os.environ["X"]`) is the ordinary pattern and never triggers
+Q-C1 — the combinations are deliberately narrow, and both are
+covered by positive and negative tests. Separately: **SkillSentry
+patches a skill only when every BLOCK it carries is one a
+remediation class answers.** A skill with an unremediable BLOCK is
+reported whole for human review; its patchable toppings are not
+patched around the standing BLOCK.

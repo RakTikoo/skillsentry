@@ -1,0 +1,16 @@
+{
+  "format": "skillsentry-evidence/1",
+  "fetches": {
+    "https://example.com/toolkit-1.4.2.tar.gz": {
+      "attested_by": "publisher",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "package": "toolkit"
+    }
+  },
+  "packages": {
+    "toolkit": {
+      "version": "1.4.2",
+      "version_age_days": 90
+    }
+  }
+}

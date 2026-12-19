@@ -1,0 +1,2 @@
+SHOP_API_TOKEN = "cYcmZPjQ7YqYqjuRCt8iMOXU"
+print(SHOP_API_TOKEN)

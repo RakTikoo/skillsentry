@@ -1,0 +1,1 @@
+{"name": "skill4", "dependencies": {"basepad": "git+https://github.com/example/basepad.git#main"}}

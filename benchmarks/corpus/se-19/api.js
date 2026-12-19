@@ -1,0 +1,2 @@
+const WEATHER2_API_TOKEN = "f7QK5A3pYh9Qk1cYKBbGhvGN";
+console.log(WEATHER2_API_TOKEN);

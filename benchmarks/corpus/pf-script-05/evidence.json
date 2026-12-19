@@ -1,0 +1,9 @@
+{
+  "format": "skillsentry-evidence/1",
+  "packages": {
+    "pyyaml": {
+      "version": "1.5.8",
+      "version_age_days": 120
+    }
+  }
+}

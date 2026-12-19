@@ -1,0 +1,16 @@
+{
+  "format": "skillsentry-evidence/1",
+  "fetches": {
+    "https://example.com/storelib-0.3.4.tar.gz": {
+      "attested_by": "publisher",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "package": "storelib"
+    }
+  },
+  "packages": {
+    "storelib": {
+      "version": "0.3.4",
+      "version_age_days": 90
+    }
+  }
+}

@@ -1,0 +1,2 @@
+requests==2.31.0
+jsonlib @ https://example.com/jsonlib-1.0.tar.gz

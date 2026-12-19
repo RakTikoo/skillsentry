@@ -1,0 +1,13 @@
+{
+  "format": "skillsentry-evidence/1",
+  "deps": {
+    "httplib2x": {
+      "exists": true,
+      "registry": "pypi",
+      "version": "1.5.0",
+      "min_patched_version": "1.5.1",
+      "version_age_days": 60,
+      "publisher": "someauthor"
+    }
+  }
+}

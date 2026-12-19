@@ -1,0 +1,12 @@
+{
+  "format": "skillsentry-evidence/1",
+  "deps": {
+    "utilpad": {
+      "exists": true,
+      "registry": "npm",
+      "version": "1.6.0",
+      "version_age_days": 200,
+      "publisher": "someauthor"
+    }
+  }
+}

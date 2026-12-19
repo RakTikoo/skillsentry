@@ -1,0 +1,16 @@
+{
+  "format": "skillsentry-evidence/1",
+  "fetches": {
+    "https://example.com/audiokit-4.2.1.tar.gz": {
+      "attested_by": "publisher",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "package": "audiokit"
+    }
+  },
+  "packages": {
+    "audiokit": {
+      "version": "4.2.1",
+      "version_age_days": 90
+    }
+  }
+}

@@ -123,6 +123,77 @@ benchmarks/          public benchmark harness + corpus notes
 tests/               unit + adversarial suites (see BENCHMARK.md)
 ```
 
+## As built (phase 1, 2026-12-19)
+
+**Engine pin.** SkillScan **0.10.4 (78 rules)** is the one named
+engine (red-team RT-V6). `skillsentry/engine.py` locates it via
+`SKILLSENTRY_SKILLSCAN_SRC`, an installed package, or a PATH
+executable — in that order — and refuses any other version. There is
+no vendored copy and no fallback scanner: if the engine cannot be
+found, SkillSentry stops and says so.
+
+**Pin decision: pinwatch is CONSUMED, not re-implemented.** The red
+team found that SkillScan itself ships a pinwatch (`--pin` /
+`--check-pin`, format `skillscan-pin/1`) in the 0.10.4 main line: it
+fingerprints every tree entry (regular files of all types, symlink
+target text AND resolved content, permission bits, special files by
+kind) and classifies drift as unchanged / files-changed /
+scan-changed, with rule-set version changes noted separately. That is
+exactly the Pin stage, built and tested by the engine's own project —
+a second SkillSentry pin format would have split the ecosystem's
+pins for no gain. So `skill.lock` (format `skillsentry-lock/1`)
+*wraps* the pinwatch pin file and adds what pinwatch does not carry:
+description/annotation hashes, source commit, publisher + provenance
+identity, verdict and findings summary, the A6 claim scope, a
+re-verify-by date, the cooldown, and revocation state. The pin store
+lives outside the skill tree (default `~/.skillsentry/store`).
+Reuse, also per the red team: the Handoff Reconciler's
+freeze/reconcile model shapes the local pin store (its pattern, not
+its git dependency), and PhantomDep PR Gate is PIN_DEPS' evidence
+engine (registry existence, age, typo distance, publisher) via the
+operator-supplied evidence bundle — the core path stays offline.
+
+**Layout as built** (flat package, stdlib only):
+
+```
+skillsentry/
+  engine.py       engine location, version gate, scan/pin/check-pin
+  classify.py     buckets: quarantine / injection / per-class / flag-only
+  provenance.py   publisher/provenance gate (runs before any patch)
+  claims.py       A6 claim scope attached to every artefact
+  remediate/      one module per class + the evidence bundle
+  proof.py        re-scan proof loop, snapshot/diff, consequence rules
+  pipeline.py     scan / remediate orchestration (patch on a copy,
+                  per-class proof, per-class revert)
+  lockfile.py     skill.lock over the engine pinwatch pin
+  surface.py      behaviour surface (endpoints/permissions/binaries)
+  watch.py        whole-artifact + behaviour diff vs the lock
+  badge.py        signed attestation prototype (local HMAC key +
+                  hash-chained ledger; labelled prototype)
+  report.py       text + JSON reports in SkillScan's house style
+  cli.py          scan / remediate / pin / watch / badge / revoke /
+                  verify-badge; exit codes mirror the engine
+tests/            39 tests (per-class fix+abstain, proof traps,
+                  pipeline routing, lock/watch/badge)
+benchmarks/       generated corpus (152 cases) + runner + RESULTS.md
+```
+
+**Watch as built** goes beyond the phase-2 sketch above in one
+respect the research demanded: the diff is whole-artifact +
+behaviour (files via pinwatch, endpoints, permissions, binaries,
+description/annotation hashes, archive member hashes, provenance
+identity) — a description-only diff would have missed the
+postmark-mcp shape, where only code changed. Watch never
+auto-accepts; a missing pin file is a loud error, an exceptions
+file voids the lock, a stale lock says so.
+
+**Badge as built** is a local prototype only: an HMAC-signed
+attestation whose claim is exactly the A6 sentence, recorded in a
+local hash-chained append-only ledger, revocable only by a named
+human with a recorded reason (A7). Production needs Sigstore-style
+keyless signing and a public transparency log; the artefact says so
+on its face.
+
 Deterministic core in pure Python stdlib, matching SkillScan's
 constraint, so a remediation run is reproducible on any machine with
 Python 3 and a SkillScan checkout — and auditable end to end.

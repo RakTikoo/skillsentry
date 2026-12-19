@@ -1,0 +1,2 @@
+NEWS_API_TOKEN = "cObPMeTdAmdEtzbyMiUr5raQ"
+print(NEWS_API_TOKEN)

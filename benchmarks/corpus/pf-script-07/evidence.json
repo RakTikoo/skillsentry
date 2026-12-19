@@ -1,0 +1,9 @@
+{
+  "format": "skillsentry-evidence/1",
+  "packages": {
+    "pillow": {
+      "version": "2.7.4",
+      "version_age_days": 120
+    }
+  }
+}

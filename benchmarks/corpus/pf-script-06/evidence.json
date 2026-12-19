@@ -1,0 +1,9 @@
+{
+  "format": "skillsentry-evidence/1",
+  "packages": {
+    "tqdm": {
+      "version": "2.6.4",
+      "version_age_days": 120
+    }
+  }
+}

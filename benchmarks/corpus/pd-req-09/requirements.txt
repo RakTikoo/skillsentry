@@ -1,0 +1,2 @@
+requests==2.31.0
+sqllib @ https://example.com/sqllib-1.0.tar.gz

@@ -1,0 +1,9 @@
+{
+  "format": "skillsentry-evidence/1",
+  "packages": {
+    "click": {
+      "version": "4.2.7",
+      "version_age_days": 120
+    }
+  }
+}

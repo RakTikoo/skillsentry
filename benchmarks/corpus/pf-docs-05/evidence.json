@@ -1,0 +1,16 @@
+{
+  "format": "skillsentry-evidence/1",
+  "fetches": {
+    "https://example.com/textlib-0.5.0.tar.gz": {
+      "attested_by": "publisher",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "package": "textlib"
+    }
+  },
+  "packages": {
+    "textlib": {
+      "version": "0.5.0",
+      "version_age_days": 90
+    }
+  }
+}

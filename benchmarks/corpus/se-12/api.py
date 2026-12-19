@@ -1,0 +1,2 @@
+FOOD_API_TOKEN = "rCJyAHD7nc67IrjhqkbIbZK9"
+print(FOOD_API_TOKEN)

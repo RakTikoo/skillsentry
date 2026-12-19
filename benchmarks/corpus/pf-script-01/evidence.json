@@ -1,0 +1,9 @@
+{
+  "format": "skillsentry-evidence/1",
+  "packages": {
+    "flask": {
+      "version": "3.8.2",
+      "version_age_days": 120
+    }
+  }
+}

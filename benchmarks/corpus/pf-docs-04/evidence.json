@@ -1,0 +1,16 @@
+{
+  "format": "skillsentry-evidence/1",
+  "fetches": {
+    "https://example.com/geokit-1.0.7.tar.gz": {
+      "attested_by": "publisher",
+      "sha256": "cccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccccc",
+      "package": "geokit"
+    }
+  },
+  "packages": {
+    "geokit": {
+      "version": "1.0.7",
+      "version_age_days": 90
+    }
+  }
+}

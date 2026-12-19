@@ -1,0 +1,12 @@
+{
+  "format": "skillsentry-evidence/1",
+  "deps": {
+    "corepad": {
+      "exists": true,
+      "registry": "npm",
+      "version": "1.5.0",
+      "version_age_days": 200,
+      "publisher": "someauthor"
+    }
+  }
+}
