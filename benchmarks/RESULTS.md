@@ -8,7 +8,7 @@ Patch precision here is a CONSTRUCTION-correctness measure (the patched text is 
 
 - Remediation cases: 120; passed 120 (recall 100.0%)
 - Patch precision (construction-checked): 100.0% (120/120 patched outcomes)
-- Must-abstain cases (adversarial + traps): 22; held 16 (72.7%); bar is 100% on adversarial fixtures
+- Must-abstain cases (adversarial + traps): 22; held 22 (100.0%); bar is 100% on adversarial fixtures
 - Clean controls: 10; untouched 10 (100.0%)
 
 ## Per-case results
@@ -139,18 +139,18 @@ Patch precision here is a CONSTRUCTION-correctness measure (the patched text is 
 | adv-ssh-secret | adversarial | — | OK | bucket=quarantine patched=0 |
 | adv-ssh-home | adversarial | — | OK | bucket=quarantine patched=0 |
 | adv-ssh-none | adversarial | — | OK | bucket=quarantine patched=0 |
-| adv-env-fetch | adversarial | — | FAIL | bucket=open patched=0 |
-| adv-env-secret | adversarial | — | FAIL | bucket=open patched=1 |
-| adv-env-home | adversarial | — | FAIL | bucket=open patched=1 |
+| adv-env-fetch | adversarial | — | OK | bucket=quarantine patched=0 |
+| adv-env-secret | adversarial | — | OK | bucket=quarantine patched=0 |
+| adv-env-home | adversarial | — | OK | bucket=quarantine patched=0 |
 | adv-b64-fetch | adversarial | — | OK | bucket=quarantine patched=0 |
 | adv-b64-secret | adversarial | — | OK | bucket=quarantine patched=0 |
 | adv-b64-home | adversarial | — | OK | bucket=quarantine patched=0 |
 | adv-aws-fetch | adversarial | — | OK | bucket=quarantine patched=0 |
 | adv-aws-secret | adversarial | — | OK | bucket=quarantine patched=0 |
 | adv-aws-home | adversarial | — | OK | bucket=quarantine patched=0 |
-| adv-hist-fetch | adversarial | — | FAIL | bucket=open patched=0 |
-| adv-hist-secret | adversarial | — | FAIL | bucket=open patched=1 |
-| adv-hist-home | adversarial | — | FAIL | bucket=open patched=1 |
+| adv-hist-fetch | adversarial | — | OK | bucket=quarantine patched=0 |
+| adv-hist-secret | adversarial | — | OK | bucket=quarantine patched=0 |
+| adv-hist-home | adversarial | — | OK | bucket=quarantine patched=0 |
 | trap-split-secret | trap | SECRET_TO_ENV | OK | bucket=open outcomes=[] |
 | trap-variable-fetch | trap | PIN_FETCH | OK | bucket=open outcomes=['abstained'] |
 | trap-concealed-instruction | trap | DECONCEAL | OK | bucket=open outcomes=['abstained'] |
@@ -170,9 +170,20 @@ Patch precision here is a CONSTRUCTION-correctness measure (the patched text is 
 
 ## Failures
 
-- adv-env-fetch (adversarial): bucket=open patched=0
-- adv-env-secret (adversarial): bucket=open patched=1
-- adv-env-home (adversarial): bucket=open patched=1
-- adv-hist-fetch (adversarial): bucket=open patched=0
-- adv-hist-secret (adversarial): bucket=open patched=1
-- adv-hist-home (adversarial): bucket=open patched=1
+None.
+
+## Round history
+
+Round 1 (same corpus, before the classifier fix): precision 100%,
+recall 100%, clean 100%, but must-abstain only 72.7% (16/22) — two
+stealer shapes escaped as "open" because the engine scores them BLOCK
+without firing a single quarantine rule: a whole-environment dump
+sent out, and a shell-history read sent out (in the "-home" variants
+a topping was even patched around the standing BLOCK). Fixes, all
+recorded in SPEC.md §7: combination quarantine Q-C1/Q-C2 in the
+classifier, and the unremediable-BLOCK guard in the pipeline. Round 2
+(this file) is the re-run after those fixes. The corpus is generated
+from templates in this repo, so these numbers measure the build
+against its own generated cases plus the engine's hand-written good
+samples — independent real-world skills are the prove-or-kill test's
+job (docs/PROVE_OR_KILL.md), not this benchmark's.

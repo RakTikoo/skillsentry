@@ -34,11 +34,17 @@ what was checked, by which scanner version, and what was NOT covered.
 
 ## Measured results (our own numbers, nothing else)
 
-- Test suite: **39 tests, all passing** — per-class fix + abstain
-  cases, proof-loop must-never-clear traps, pipeline routing,
-  lock/watch/badge.
+- Test suite: **43 tests, all passing** — per-class fix + abstain
+  cases, proof-loop must-never-clear traps, pipeline routing
+  (including combination quarantine), lock/watch/badge.
 - Benchmark (152 generated cases; `benchmarks/RESULTS.md`):
-  BENCHMARK_NUMBERS
+  patch precision 100% (120/120 patched outcomes, construction-
+  checked), remediation recall 100% (120/120), must-abstain 100%
+  (22/22 adversarial + trap cases), clean controls untouched
+  (10/10). Round 1 of this benchmark caught two stealer shapes
+  escaping quarantine (must-abstain 72.7%); the classifier fixes
+  are recorded in SPEC.md §7 and the round history in
+  benchmarks/RESULTS.md.
 - The engine is never modified, never vendored, and there is no
   fallback scanner: if SkillScan 0.10.4 cannot be found, SkillSentry
   stops and says so.
@@ -50,9 +56,9 @@ skillsentry scan <skill>                      # classify + gate, no edits
 skillsentry remediate <skill> [--out DIR] [--evidence FILE] [--pin]
 skillsentry pin <skill> [--store DIR]         # write skill.lock
 skillsentry watch <skill> --lock FILE         # diff vs the lock
-skillsentry badge --lock FILE                 # local prototype only
-skillsentry revoke --id ID --by NAME --reason TEXT
-skillsentry verify-badge FILE [--skill DIR]
+skillsentry badge <lock-file> [--store DIR]   # local prototype only
+skillsentry revoke <attestation-id> --by NAME --reason TEXT
+skillsentry verify-badge <attestation-file> [--skill DIR]
 ```
 
 Exit codes mirror SkillScan's (0/1/2/3). Offline by default, stdlib
