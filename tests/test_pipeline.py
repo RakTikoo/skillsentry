@@ -11,12 +11,10 @@ from skillsentry.pipeline import remediate_skill, scan_skill
 from skillsentry.remediate import Evidence
 from tests.helpers import cleanup, engine, make_skill
 
-SAMPLES = (Path.home() / "workspace" / "agentic-spikes" /
-           "skillscan-v08-src" / "samples")
-
-
 def copy_sample(group: str, name: str) -> Path:
-    src = SAMPLES / group / name
+    # Samples ship with the engine source tree, wherever it lives
+    # (CI checks it out and points SKILLSENTRY_SKILLSCAN_SRC at it).
+    src = Path(engine().src) / "samples" / group / name
     dst = Path(tempfile.mkdtemp(prefix="skillsentry-sample-")) / name
     shutil.copytree(src, dst)
     return dst

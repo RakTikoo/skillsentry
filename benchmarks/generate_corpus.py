@@ -24,8 +24,12 @@ from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
 CORPUS = HERE / "corpus"
-SAMPLES_GOOD = (Path.home() / "workspace" / "agentic-spikes" /
-                "skillscan-v08-src" / "samples" / "good")
+import os
+
+SAMPLES_GOOD = (Path(os.environ.get(
+    "SKILLSENTRY_SKILLSCAN_SRC",
+    str(Path.home() / "workspace" / "agentic-spikes" /
+        "skillscan-v08-src"))) / "samples" / "good")
 
 rng = random.Random(20261219)
 CASES: list[dict] = []
