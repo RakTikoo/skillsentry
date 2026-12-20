@@ -2,6 +2,8 @@
 
 # SkillSentry
 
+<!-- mcp-name: io.github.RakTikoo/skillsentry -->
+
 **Status: phase 1 built and benchmarked (2026-12-19). Public MIT
 repo and PyPI package (`skillsentry-agent`); the hosted watch/badge
 layer is designed only and stays off until after the author's move
