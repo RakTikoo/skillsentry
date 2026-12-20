@@ -3,14 +3,14 @@
 # SkillSentry
 
 **Status: phase 1 built and benchmarked (2026-12-19). Public MIT
-repo and PyPI package (`skillsentry-cli`); the hosted watch/badge
+repo and PyPI package (`skillsentry-agent`); the hosted watch/badge
 layer is designed only and stays off until after the author's move
 to India. The local guard/watch agent layer (`guard` + polling
 `watch`, below) and the MCP server front door (`skillsentry mcp`,
 below) are built locally (2026-12-19) and not yet in a published
 release.**
 
-**Install:** `pip install skillsentry-cli` — plus the engine:
+**Install:** `pip install skillsentry-agent` — plus the engine:
 SkillSentry runs on SkillScan 0.10.4 exactly (clone
 [RakTikoo/skillscan](https://github.com/RakTikoo/skillscan) and set
 `SKILLSENTRY_SKILLSCAN_SRC` to its path, or have `skillscan` on
