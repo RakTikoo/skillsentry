@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "skillsentry-cli"
-version = "0.1.0"
+version = "0.2.0"
 description = "Remediation layer on SkillScan: fixes the mechanical security problems in AI-agent skills, re-proves each fix with the unchanged scanner, pins the vetted version, and watches it."
 readme = "README.md"
 license = { text = "MIT" }
@@ -26,6 +26,7 @@ Issues = "https://github.com/RakTikoo/skillsentry/issues"
 
 [project.scripts]
 skillsentry = "skillsentry.cli:main"
+skillsentry-mcp = "skillsentry.mcp_server:main"
 
 [tool.setuptools.packages.find]
 include = ["skillsentry*"]

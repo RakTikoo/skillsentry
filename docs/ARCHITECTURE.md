@@ -210,6 +210,18 @@ Python 3 and a SkillScan checkout — and auditable end to end.
 3. **Hosted watch + badge service last** — the paid layer in
    MONETIZATION.md; not part of this repo.
 
+Built out of that order (2026-12-19, v0.2.0): an **MCP server front
+door** (`skillsentry/mcp_server.py`; `skillsentry mcp` /
+`skillsentry-mcp`, stdio only) exposing scan / remediate /
+pin_status / guard_status over the same pipeline, so MCP clients
+can check a skill at install time and SkillSentry can be listed on
+the MCP Registry when a listing is approved. It adds no new core
+capability and no exception to any rule above — remediation stays
+staged-copy-only with no promote tool — and the JSON-RPC protocol
+is hand-implemented in stdlib to keep the core dependency-free
+(the official `mcp` SDK's 31-package tree, incl. HTTP servers,
+was evaluated and rejected for this build).
+
 ## Approvals
 
 Local building needs none. Any push, publication, badge launch, or

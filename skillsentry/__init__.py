@@ -6,7 +6,7 @@ via its CLI/JSON output — never vendored, never patched, never replaced
 by a home-grown fallback.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 # The one engine this build is written and proven against (red-team
 # RT-V6: "the unchanged scanner" must name a version). Proofs, pins and

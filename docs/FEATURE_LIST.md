@@ -267,7 +267,7 @@ never cleaned into something installable.
 
 ## 6. Front doors & integrations
 
-### 28. CLI (scan / remediate / pin / guard / watch / badge / revoke / verify-badge) — **built**
+### 28. CLI (scan / remediate / pin / guard / watch / badge / revoke / verify-badge / mcp) — **built**
 - **Pain:** remediation that can't run in a terminal can't run in
   CI, a hook, or a script — the places skills actually get installed.
 - **Why:** stdlib-only, offline, exit codes mirroring the engine;
@@ -308,23 +308,49 @@ never cleaned into something installable.
   distribution surface the research shows is currently
   audit-without-remediation.
 
+### 33. MCP server front door — **built** (local, 2026-12-19)
+- **Pain:** the people who most need a scan are inside an MCP
+  client (Claude Code, Cursor) at the moment they add a skill —
+  a CLI they have to leave the client to run is a check that
+  happens later, or never.
+- **Why:** `skillsentry/mcp_server.py` — a stdio MCP server
+  (`skillsentry-mcp`, or `skillsentry mcp`) exposing four tools
+  over the unchanged pipeline: `scan_path` (verdict + findings
+  exactly as the engine reports them), `remediate` (staged copy
+  only, proof by re-scan, abstains listed; NO promote tool —
+  moving a proven copy into place stays the guard's job or a
+  human's), `pin_status` (lock lookup + the watch re-verification),
+  and `guard_status` (the guard's last recorded cycle, read-only).
+  The minimal JSON-RPC stdio protocol is implemented by hand in
+  stdlib — the official `mcp` SDK was evaluated and rejected for
+  this build (31 packages incl. HTTP server stacks, against
+  ARCHITECTURE.md's pure-stdlib constraint); 18 protocol-level
+  tests cover the handshake, the tool set, verbatim verdicts, the
+  quarantine refusal, and original-tree immutability. Limits,
+  stated: stdio only, local paths only, no hosted transport, and
+  `remediate` runs without an operator evidence bundle (the
+  evidence-dependent classes abstain and say what they need).
+  This is also the listing surface for the MCP Registry when a
+  listing is approved — the server exists; no listing has been
+  made.
+
 ## 7. Reporting & author tooling
 
-### 33. Approve-to-install / approve-to-merge summary — **built**
+### 34. Approve-to-install / approve-to-merge summary — **built**
 - **Pain:** a human asked to approve a patch needs one page: what
   changed, what was flagged, what was quarantined, verdict before →
   after.
 - **Why:** SPEC step 8 — the summary *is* the trust surface; the
   diff and the claim scope travel with it.
 
-### 34. LLM-drafted explanations (opt-in, never deciding) — **later**
+### 35. LLM-drafted explanations (opt-in, never deciding) — **later**
 - **Pain:** a terse rule ID doesn't teach an author what to change
   in their *next* skill.
 - **Why:** ARCHITECTURE's LLM section — explanation and author-facing
   notes only, explicit opt-in, weak-model-safe; the LLM may add
   context but never decides a patch, a verdict, or a release.
 
-### 35. Incident playbook: quarantine-all + downstream notice — **later**
+### 36. Incident playbook: quarantine-all + downstream notice — **later**
 - **Pain:** when a pinned skill is later found malicious, the user's
   question is "where else is this running?" — answered by hand today.
 - **Why:** one action quarantines every version of the skill across
@@ -333,7 +359,7 @@ never cleaned into something installable.
 
 ## 8. Team & enterprise
 
-### 36. Override constitution (implemented in the log) — **built**
+### 37. Override constitution (implemented in the log) — **built**
 - **Pain:** the first time a team lead says "just allow it", an
   undocumented override becomes the real policy.
 - **Why:** A7 — quarantine release needs a named human, a recorded
@@ -341,13 +367,13 @@ never cleaned into something installable.
   narrow, never widen; an exceptions file in a tree voids its pin
   and badge.
 
-### 37. Org-wide inventory & shared policy history — **hosted-layer**
+### 38. Org-wide inventory & shared policy history — **hosted-layer**
 - **Pain:** a company cannot answer "which agents run which skills,
   pinned to what?" — the first question in any agent-security review.
 - **Why:** MONETIZATION team tier — the watch service's inventory
   *is* that answer, with policy history shared across the org.
 
-### 38. Enterprise buying pack (SSO/SAML, audit-log export, DPA, security questionnaire) — **hosted-layer**
+### 39. Enterprise buying pack (SSO/SAML, audit-log export, DPA, security questionnaire) — **hosted-layer**
 - **Pain:** the scalability research is explicit that $10M comes
   from enterprise ACVs (500 orgs × $20k), not dev subscriptions —
   and enterprise security teams cannot buy a tool without SSO, audit
@@ -356,7 +382,7 @@ never cleaned into something installable.
   designed now so the enterprise tier isn't blocked on paperwork
   later.
 
-### 39. Risk-tiered re-approval queues — **hosted-layer**
+### 40. Risk-tiered re-approval queues — **hosted-layer**
 - **Pain:** universal re-approval trains users to rubber-stamp —
   approval fatigue is how watched systems get rug-pulled politely
   (A8 precondition 3).
@@ -365,7 +391,7 @@ never cleaned into something installable.
 
 ## 9. Data assets (the moat, built deliberately)
 
-### 40. Labelled remediation/behaviour corpus — **later**
+### 41. Labelled remediation/behaviour corpus — **later**
 - **Pain:** "ask an LLM to fix it" is the free competitor; beating
   it measurably requires outcome data nobody else is collecting.
 - **Why:** MONETIZATION §"what has to be true" (iii) — consented,
@@ -373,7 +399,7 @@ never cleaned into something installable.
   first-pass patch-and-prove rate; the corpus is the asset, the
   classes are copyable.
 
-### 41. Benchmark expansion to real-world skills — **next**
+### 42. Benchmark expansion to real-world skills — **next**
 - **Pain:** the phase-1 benchmark (152 generated cases, 100% after
   the round-1 fix) proves the machinery, not the market — generated
   fixtures can't contain what real authors actually write.
@@ -383,7 +409,7 @@ never cleaned into something installable.
 
 ## 10. Hosted layer (design only — H-1B gate + A8 preconditions)
 
-### 42. Hosted continuous watch service — **hosted-layer**
+### 43. Hosted continuous watch service — **hosted-layer**
 - **Pain:** watching every update of every skill a team runs,
   forever, is a service, not a download — nobody's laptop is awake
   for all of it.
@@ -391,7 +417,7 @@ never cleaned into something installable.
   upstream update, quarantine-and-alert on regressions. Launches
   first at switch-on (closest to the recurring outcome).
 
-### 43. Production badge: signed, transparency-logged attestation — **hosted-layer**
+### 44. Production badge: signed, transparency-logged attestation — **hosted-layer**
 - **Pain:** a badge *image* will be spoofed — fake "verified" skills
   already exist — and an unverifiable badge manufactures the
   assurance the red team warned about (RT-T1).
@@ -401,14 +427,14 @@ never cleaned into something installable.
   The local HMAC prototype is **built**; production signing is this
   item, gated by A8's liability review.
 
-### 44. Revocation & incident SLA operations — **hosted-layer**
+### 45. Revocation & incident SLA operations — **hosted-layer**
 - **Pain:** a badge that can't be revoked fast, with relying parties
   notified, is a liability with a logo (RT-S1).
 - **Why:** A8 precondition 2 — revocation speed and notification as
   a stated, keepable commitment, with the append-only revocation
   log public to relying parties.
 
-### 45. Badge liability cover (legal review + insurance) — **hosted-layer**
+### 46. Badge liability cover (legal review + insurance) — **hosted-layer**
 - **Pain:** at developer pricing, one badged stealer incident costs
   more than the business earns — the red team's core scale attack
   (RT-S1).
@@ -417,13 +443,13 @@ never cleaned into something installable.
   numbers don't close, the honest output is a beloved free tool,
   and the plan already says so.
 
-### 46. Free-tier cost cap & abuse limits — **hosted-layer**
+### 47. Free-tier cost cap & abuse limits — **hosted-layer**
 - **Pain:** a free watch tier driven by *other people's* release
   cadence is an unbounded bill wearing a growth costume (RT-S4).
 - **Why:** A8 precondition 4 — hard cost ceiling and per-account
   abuse limits exist before launch, not after the first invoice.
 
-### 47. Billing: team subscriptions + author/marketplace badge fees — **hosted-layer**
+### 48. Billing: team subscriptions + author/marketplace badge fees — **hosted-layer**
 - **Pain:** — (seller-side, named honestly) the research's $10M
   shape is enterprise ACV, so billing must support per-dev team
   pricing ($20–50/dev/mo designed range) *and* per-catalogue badge
@@ -434,7 +460,7 @@ never cleaned into something installable.
 
 ## 11. Speculative (kept, but marked — pain unproven)
 
-### 48. Cross-vendor verdict exchange (share proofs with other scanners) — **speculative**
+### 49. Cross-vendor verdict exchange (share proofs with other scanners) — **speculative**
 - **Claimed pain:** users run several scanners and reconcile
   verdicts by hand. Plausible, but no user or vendor has asked, and
   it depends on competitors' cooperation. Revisit only on a real
@@ -442,9 +468,9 @@ never cleaned into something installable.
 
 ---
 
-*Counts (by the phase tags above): built 17 · next 12 · later 9 ·
-hosted-layer 9 · speculative 1 · total 48. (Item 43's local
+*Counts (by the phase tags above): built 18 · next 12 · later 9 ·
+hosted-layer 9 · speculative 1 · total 49. (Item 44's local
 prototype is built; the item is counted once, as hosted-layer,
 because production signing is the feature. Item 22's local
 guard/watch loop is built 2026-12-19; the hosted continuous watch
-service remains item 42.)*
+service remains item 43.)*

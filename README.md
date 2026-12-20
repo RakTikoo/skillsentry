@@ -6,8 +6,9 @@
 repo and PyPI package (`skillsentry-cli`); the hosted watch/badge
 layer is designed only and stays off until after the author's move
 to India. The local guard/watch agent layer (`guard` + polling
-`watch`, below) is built locally (2026-12-19) and not yet in a
-published release.**
+`watch`, below) and the MCP server front door (`skillsentry mcp`,
+below) are built locally (2026-12-19) and not yet in a published
+release.**
 
 **Install:** `pip install skillsentry-cli` — plus the engine:
 SkillSentry runs on SkillScan 0.10.4 exactly (clone
@@ -48,11 +49,14 @@ what was checked, by which scanner version, and what was NOT covered.
 
 ## Measured results (our own numbers, nothing else)
 
-- Test suite: **50 tests, all passing** — per-class fix + abstain
+- Test suite: **68 tests, all passing** — per-class fix + abstain
   cases, proof-loop must-never-clear traps, pipeline routing
-  (including combination quarantine), lock/watch/badge, and the
+  (including combination quarantine), lock/watch/badge, the
   guard agent (full cycle, no-change second cycle, quarantine
-  immutability, overdue-pin re-verification, watch loop).
+  immutability, overdue-pin re-verification, watch loop), and the
+  MCP front door (protocol handshake and tool set, verbatim
+  verdicts through the server, quarantine refusal, original-tree
+  immutability, stdio session end to end).
 - Benchmark (152 generated cases; `benchmarks/RESULTS.md`):
   patch precision 100% (120/120 patched outcomes, construction-
   checked), remediation recall 100% (120/120), must-abstain 100%
@@ -77,7 +81,59 @@ skillsentry watch <skill> --lock FILE         # diff vs the lock
 skillsentry badge <lock-file> [--store DIR]   # local prototype only
 skillsentry revoke <attestation-id> --by NAME --reason TEXT
 skillsentry verify-badge <attestation-file> [--skill DIR]
+skillsentry mcp                               # MCP server on stdio (or: skillsentry-mcp)
 ```
+
+## Use it as an MCP server
+
+`skillsentry mcp` (equivalently, the `skillsentry-mcp` command)
+runs SkillSentry as a Model Context Protocol server on stdio, so
+an MCP client — Claude Code, Cursor, and similar — can check a
+skill at the moment you are about to add it. Add it to the
+client's MCP config:
+
+```json
+{
+  "mcpServers": {
+    "skillsentry": {
+      "command": "skillsentry-mcp",
+      "env": { "SKILLSENTRY_SKILLSCAN_SRC": "/path/to/skillscan" }
+    }
+  }
+}
+```
+
+(The `env` entry is only needed when SkillScan is not installed as
+a package or on PATH — the engine location rules are the same as
+the CLI's, and if SkillScan 0.10.4 cannot be found the tools fail
+with a plain error rather than substituting another scanner.)
+
+Four tools, each a thin call into the same pipeline the CLI runs:
+
+- **`scan_path`** — scan a folder; returns the verdict and findings
+  exactly as the engine reports them. Read-only.
+- **`remediate`** — patch a staged copy and prove each fix by
+  re-scan; returns what was proven fixed, what was abstained on and
+  why. The original tree is never modified, and there is no
+  promote tool: moving a proven copy into place stays the guard's
+  job or yours. A quarantined skill returns a quarantine report —
+  no copy, no cleaning. It runs without an operator evidence
+  bundle, so evidence-dependent classes (PIN_FETCH, PIN_DEPS)
+  abstain and say what they need; use the CLI's `--evidence` for
+  those.
+- **`pin_status`** — whether the skill is pinned, and if so a full
+  re-verification against its lock (pinwatch check, description /
+  annotation / behaviour diffs, fresh scan). Read-only.
+- **`guard_status`** — the guard agent's last recorded cycle:
+  when it ran, and per skill the last verdict, disposition, and
+  re-verify-by date. Read-only; it never runs a cycle.
+
+Limits, stated plainly: stdio transport only, local paths only,
+no hosted transport. The protocol is implemented in stdlib
+(JSON-RPC over stdio) — no new runtime dependencies — and every
+hard rule below applies unchanged through this front door: no
+tool can clear or soften a BLOCK, suppress a finding, or present
+a quarantined skill as fixed.
 
 ## The guard agent
 

@@ -9,6 +9,7 @@
   skillsentry badge <lock-file> [--store DIR]
   skillsentry revoke <attestation-id> --by NAME --reason TEXT [--store DIR]
   skillsentry verify-badge <attestation-file> [--skill PATH] [--store DIR]
+  skillsentry mcp                               (MCP server on stdio; also: skillsentry-mcp)
 
 Exit codes follow the engine: 0 PASS, 1 CAUTION, 2 BLOCK, 3 usage /
 engine error. The original tree is never edited; remediation writes
@@ -102,6 +103,9 @@ def main(argv: list[str] | None = None) -> int:
     p_revoke.add_argument("--reason", required=True)
     p_revoke.add_argument("--store")
 
+    sub.add_parser("mcp", help="run the MCP server on stdio (front door for "
+                               "MCP clients; same tools as skillsentry-mcp)")
+
     p_verify = sub.add_parser("verify-badge", help="verify an attestation file")
     p_verify.add_argument("attestation")
     p_verify.add_argument("--skill")
@@ -111,6 +115,12 @@ def main(argv: list[str] | None = None) -> int:
     store = Path(args.store) if getattr(args, "store", None) else default_store()
 
     try:
+        if args.command == "mcp":
+            # The MCP server locates the engine per tool call (and one
+            # tool, guard_status, needs no engine), so it must not go
+            # through the CLI's up-front engine location.
+            from .mcp_server import main as mcp_main
+            return mcp_main()
         if args.command == "revoke":
             entry = revoke_badge(store, args.attestation_id, args.reason, args.by)
             print(f"Revoked {args.attestation_id} (ledger entry {entry['entry_hash'][:12]}).")
