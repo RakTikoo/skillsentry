@@ -15,7 +15,7 @@ whether the remediated copy is byte-identical to the original (no
 false remediation). Results land in proof/results.json.
 
 Requires the pinned engine: set SKILLSENTRY_SKILLSCAN_SRC to a
-SkillScan 0.10.4 source tree before running. Offline; nothing is
+SkillScan 0.10.8 source tree before running. Offline; nothing is
 executed from the samples — they are only read as text.
 """
 
@@ -152,7 +152,7 @@ def findings_of(report: dict) -> list[dict]:
 
 def main() -> int:
     if "SKILLSENTRY_SKILLSCAN_SRC" not in os.environ:
-        print("Set SKILLSENTRY_SKILLSCAN_SRC to a SkillScan 0.10.4 "
+        print("Set SKILLSENTRY_SKILLSCAN_SRC to a SkillScan 0.10.8 "
               "source tree first.", file=sys.stderr)
         return 3
     results = {"tool": None, "engine": None, "samples": []}

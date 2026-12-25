@@ -33,9 +33,9 @@ never cleaned into something installable.
   installed, let alone which are dangerous; and a second, drifting
   scanner would make every verdict arguable.
 - **Why:** inventories skills/MCP configs across a machine, repo, or
-  folder set and scans with SkillScan pinned at exactly 0.10.4
-  (78 rules), consumed unchanged, never vendored, no fallback
-  scanner — if 0.10.4 can't be found, SkillSentry stops and says so.
+  folder set and scans with SkillScan pinned at exactly 0.10.8
+  (81 rules), consumed unchanged, never vendored, no fallback
+  scanner — if 0.10.8 can't be found, SkillSentry stops and says so.
 
 ### 2. Three-bucket classification (remediable / quarantine / flag-only) — **built**
 - **Pain:** a flat findings list forces the user to decide, finding

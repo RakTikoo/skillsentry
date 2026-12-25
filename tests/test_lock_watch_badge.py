@@ -27,7 +27,7 @@ class LockTests(unittest.TestCase):
         self.assertTrue(outcome.ok, outcome.refusals)
         lock = outcome.lock
         self.assertEqual(lock["format"], "skillsentry-lock/1")
-        self.assertIn("Static patterns checked by SkillScan@0.10.4",
+        self.assertIn("Static patterns checked by SkillScan@0.10.8",
                       lock["claim_scope"]["asserts"])
         self.assertTrue(lock["tree_hash"])
         self.assertTrue((self.store / lock["pin_file"]).is_file())
@@ -130,7 +130,7 @@ class BadgeTests(unittest.TestCase):
 
     def test_issue_verify_revoke(self):
         att = issue_badge(self.store, self.lock_path)
-        self.assertIn("static patterns checked by SkillScan@0.10.4",
+        self.assertIn("static patterns checked by SkillScan@0.10.8",
                       att["claim"])
         att_path = self.store / f"{att['skill']}.attestation.json"
         result = verify_badge(self.store, att_path, self.skill)

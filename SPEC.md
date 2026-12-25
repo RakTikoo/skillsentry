@@ -162,7 +162,7 @@ eight minimal amendments, A1–A8, all folded into the build) and
 direct probing of the pinned engine during the build.
 
 **Engine pin (red-team RT-V6).** "The unchanged scanner" now names
-one: **SkillScan 0.10.4, 78 rules**, consumed from its source tree or
+one: **SkillScan 0.10.8, 81 rules**, consumed from its source tree or
 installed package, never vendored. SkillSentry refuses to run against
 any other engine version — verdicts are only comparable within one
 rule set, and a silent rule-set change would rot every pin.
@@ -202,7 +202,7 @@ base64, hex, split/concat forms). Every secret outcome is labelled
 
 **A6 — claim scoping on every artefact.** Every report, lock, and
 badge carries: scanner name + version, date, the exact claim
-("static patterns checked by SkillScan@0.10.4 on <date>"), and the
+("static patterns checked by SkillScan@0.10.8 on <date>"), and the
 surfaces NOT covered (prose meaning, runtime behaviour, remote
 server code, fetched content, behaviour preservation). The pipeline
 is deterministic and public, so it is attacker-testable; nothing

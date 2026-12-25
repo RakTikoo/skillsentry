@@ -1,7 +1,7 @@
 """skill.lock — the SkillSentry lock record (skillsentry-lock/1).
 
 Design decision (red-team §5.1 / A2): the content fingerprint itself
-is the ENGINE's pinwatch — SkillScan 0.10.4 ships `--pin` /
+is the ENGINE's pinwatch — SkillScan 0.10.8 ships `--pin` /
 `--check-pin` with the schema-validated `skillscan-pin/1` format,
 per-file hashes over every entry (symlink targets' content included),
 and rule-set-version reporting. SkillSentry CONSUMES it; it does not

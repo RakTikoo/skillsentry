@@ -125,7 +125,7 @@ tests/               unit + adversarial suites (see BENCHMARK.md)
 
 ## As built (phase 1, 2026-12-19)
 
-**Engine pin.** SkillScan **0.10.4 (78 rules)** is the one named
+**Engine pin.** SkillScan **0.10.8 (81 rules)** is the one named
 engine (red-team RT-V6). `skillsentry/engine.py` locates it via
 `SKILLSENTRY_SKILLSCAN_SRC`, an installed package, or a PATH
 executable — in that order — and refuses any other version. There is

@@ -17,11 +17,11 @@ below) are built locally (2026-12-19) and not yet in a published
 release.**
 
 **Install:** `pip install skillsentry-agent` — plus the engine:
-SkillSentry runs on SkillScan 0.10.4 exactly (clone
+SkillSentry runs on SkillScan 0.10.8 exactly (clone
 [RakTikoo/skillscan](https://github.com/RakTikoo/skillscan) and set
 `SKILLSENTRY_SKILLSCAN_SRC` to its path, or have `skillscan` on
 PATH). No other engine version is accepted, and there is no
-fallback scanner: if 0.10.4 cannot be found, SkillSentry stops and
+fallback scanner: if 0.10.8 cannot be found, SkillSentry stops and
 says so.
 
 SkillSentry is the agentic evolution of SkillScan: SkillScan *checks*,
@@ -33,7 +33,7 @@ and gives one deterministic verdict (BLOCK / CAUTION / PASS). Scanning
 alone is not a product: free scanners already exist. SkillSentry is
 the layer on top that does the next job:
 
-1. Run SkillScan — pinned at **0.10.4 (78 rules)**, unchanged — on the
+1. Run SkillScan — pinned at **0.10.8 (81 rules)**, unchanged — on the
    skills you have or are about to install.
 2. Patch only the small set of mechanical, provable problems (an
    unpinned fetch, a secret committed by mistake, an MCP tool declared
@@ -79,7 +79,7 @@ what was checked, by which scanner version, and what was NOT covered.
   [the proof page](https://raktikoo.github.io/skillsentry/proof.html);
   full record in `docs/BENCHMARK_RECORD.md`.
 - The engine is never modified, never vendored, and there is no
-  fallback scanner: if SkillScan 0.10.4 cannot be found, SkillSentry
+  fallback scanner: if SkillScan 0.10.8 cannot be found, SkillSentry
   stops and says so.
 
 ## Commands
@@ -118,7 +118,7 @@ client's MCP config:
 
 (The `env` entry is only needed when SkillScan is not installed as
 a package or on PATH — the engine location rules are the same as
-the CLI's, and if SkillScan 0.10.4 cannot be found the tools fail
+the CLI's, and if SkillScan 0.10.8 cannot be found the tools fail
 with a plain error rather than substituting another scanner.)
 
 Four tools, each a thin call into the same pipeline the CLI runs:

@@ -1,7 +1,7 @@
 """REM-1 PIN_FETCH — pin install-time fetches, or move them into a
 declared, pinned manifest.
 
-What the pinned engine (SkillScan 0.10.4) actually measures shaped this
+What the pinned engine (SkillScan 0.10.8) actually measures shaped this
 class (verified by probing the engine, 2026-12-19):
 
 - In code/scripts, ANY runtime install fires RUNTIME_PACKAGE_INSTALL,
@@ -154,7 +154,7 @@ class PinFetch(Remediator):
                     detail=("narrative download-and-run instruction: the "
                             "engine flags the instruction itself, and no "
                             "mechanical rewrite clears it (verified against "
-                            "SkillScan 0.10.4 — a checksum step does not "
+                            "SkillScan 0.10.8 — a checksum step does not "
                             "clear it). Human rewrite suggested: fetch a "
                             "version-pinned URL, verify the publisher's "
                             "checksum, then run — or drop the instruction "

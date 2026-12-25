@@ -14,10 +14,10 @@ jobs:
         uses: actions/checkout@v4
         with:
           repository: RakTikoo/skillscan
-          # Pinned to the v0.10.4 tag commit: SkillSentry's proofs and
-          # pins are bound to engine 0.10.4 (RT-V6). Bump deliberately,
+          # Pinned to the v0.10.8 tag commit: SkillSentry's proofs and
+          # pins are bound to engine 0.10.8 (RT-V6). Bump deliberately,
           # with the suite green, when the engine version moves.
-          ref: aacf0726f388b41222870e8e98de0b302d280246
+          ref: 409eb2eae0c01babd11621a022b0d25d70cf0d5c
           path: skillscan-engine
       - uses: actions/setup-python@v5
         with:

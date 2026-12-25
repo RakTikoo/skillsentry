@@ -37,9 +37,9 @@ they need.
 ```bash
 git clone https://github.com/RakTikoo/skillsentry
 cd skillsentry
-git clone https://github.com/RakTikoo/skillscan ../skillscan-0.10.4
-git -C ../skillscan-0.10.4 checkout v0.10.4
-SKILLSENTRY_SKILLSCAN_SRC=../skillscan-0.10.4 \
+git clone https://github.com/RakTikoo/skillscan ../skillscan-0.10.8
+git -C ../skillscan-0.10.8 checkout v0.10.8
+SKILLSENTRY_SKILLSCAN_SRC=../skillscan-0.10.8 \
   python3 proof/run_proof.py
 ```
 
