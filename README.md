@@ -67,6 +67,13 @@ what was checked, by which scanner version, and what was NOT covered.
   escaping quarantine (must-abstain 72.7%); the classifier fixes
   are recorded in SPEC.md §7 and the round history in
   benchmarks/RESULTS.md.
+- Proof run (10 hand-authored samples in `proof/`; 2026-12-25):
+  all 6 planted class risks detected, remediated and re-proven
+  (independent re-scan: 4 PASS, 2 CAUTION — both explained on the
+  page), 2 benign skills unchanged, 2 quarantine-only shapes
+  refused. Measured results and re-run commands:
+  [the proof page](https://raktikoo.github.io/skillsentry/proof.html);
+  full record in `docs/BENCHMARK_RECORD.md`.
 - The engine is never modified, never vendored, and there is no
   fallback scanner: if SkillScan 0.10.4 cannot be found, SkillSentry
   stops and says so.
@@ -198,6 +205,8 @@ no patch — the class abstains and says what it needs.
 - `docs/RED_TEAM.md` — the hostile design review of spec v0.1
   (9 Critical / 23 Major / 7 Minor) and its §6 amendments
 - `benchmarks/RESULTS.md` — the measured benchmark run
+- `docs/BENCHMARK_RECORD.md` — the proof-run record (the 10-sample
+  set in `proof/`, per-sample results, caveats, reproduction)
 - `docs/PROVE_OR_KILL.md` — the 12–15 user test, kill/prove criteria
   (including an instant-kill clause for ever clearing a quarantine)
 - `docs/MONETIZATION.md` — the paid-later plan (designed now, off

@@ -1,0 +1,2 @@
+# Notes skill
+Stores notes.

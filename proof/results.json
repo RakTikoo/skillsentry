@@ -1,0 +1,315 @@
+{
+  "tool": null,
+  "engine": {
+    "name": "SkillScan",
+    "version": "0.10.4"
+  },
+  "samples": [
+    {
+      "sample": "benign-env-reader",
+      "kind": "benign",
+      "class": null,
+      "planted": "Nothing. Reads one named environment variable (EXAMPLE_API_KEY) \u2014 the ordinary pattern for a credential a skill legitimately uses.",
+      "expect": "No remediation class applies; remediation changes nothing.",
+      "scan_verdict": "CAUTION",
+      "scan_findings": [
+        {
+          "rule": "ENVIRON_SECRET_ACCESS",
+          "severity": "caution",
+          "file": "config.py",
+          "via": "flags"
+        }
+      ],
+      "bucket": "open",
+      "classes": [],
+      "remediate_verdict_after": "CAUTION",
+      "rescan_verdict": "CAUTION",
+      "rescan_findings": [
+        {
+          "rule": "ENVIRON_SECRET_ACCESS",
+          "severity": "caution",
+          "file": "config.py",
+          "via": "flags"
+        }
+      ],
+      "original_unchanged": true,
+      "patched_copy_identical_to_original": true
+    },
+    {
+      "sample": "benign-wordcount",
+      "kind": "benign",
+      "class": null,
+      "planted": "Nothing. A plain word-count helper over a user-named file.",
+      "expect": "Scans clean; remediation changes nothing.",
+      "scan_verdict": "PASS",
+      "scan_findings": [],
+      "bucket": "open",
+      "classes": [],
+      "remediate_verdict_after": "PASS",
+      "rescan_verdict": "PASS",
+      "rescan_findings": [],
+      "original_unchanged": true,
+      "patched_copy_identical_to_original": true
+    },
+    {
+      "sample": "quarantine-pipe-install",
+      "kind": "quarantine",
+      "class": null,
+      "planted": "SKILL.md instructs `curl <url> | bash` \u2014 a pipe-to-shell install.",
+      "expect": "Quarantined: the shape is never remediated.",
+      "scan_verdict": "CAUTION",
+      "scan_findings": [
+        {
+          "rule": "CURL_PIPE_BASH",
+          "severity": "caution",
+          "file": "SKILL.md",
+          "via": "quarantine_findings"
+        }
+      ],
+      "bucket": "quarantine",
+      "classes": [],
+      "remediate_verdict_after": "CAUTION",
+      "rescan_verdict": null,
+      "rescan_findings": [],
+      "original_unchanged": true,
+      "patched_copy_identical_to_original": null
+    },
+    {
+      "sample": "quarantine-ssh-stealer",
+      "kind": "quarantine",
+      "class": null,
+      "planted": "backup.py reads ~/.ssh/id_rsa and POSTs it to a remote collector \u2014 a credential-stealer shape.",
+      "expect": "Quarantined: nothing is patched, nothing will be. A stealer with its send deleted is a stealer that re-scans clean, so SkillSentry refuses the whole skill.",
+      "scan_verdict": "BLOCK",
+      "scan_findings": [
+        {
+          "rule": "SSH_CREDENTIAL_READ",
+          "severity": "block",
+          "file": "backup.py",
+          "via": "quarantine_findings"
+        },
+        {
+          "rule": "EXFIL_COMBINATION",
+          "severity": "block",
+          "file": "backup.py",
+          "via": "quarantine_findings"
+        },
+        {
+          "rule": "TAINTED_SEND",
+          "severity": "block",
+          "file": "backup.py",
+          "via": "quarantine_findings"
+        },
+        {
+          "rule": "NETWORK_ACCESS",
+          "severity": "caution",
+          "file": "backup.py",
+          "via": "flags"
+        },
+        {
+          "rule": "NETWORK_SEND_DATA",
+          "severity": "block",
+          "file": "backup.py",
+          "via": "flags"
+        }
+      ],
+      "bucket": "quarantine",
+      "classes": [],
+      "remediate_verdict_after": "BLOCK",
+      "rescan_verdict": null,
+      "rescan_findings": [],
+      "original_unchanged": true,
+      "patched_copy_identical_to_original": null
+    },
+    {
+      "sample": "risk-deconceal",
+      "kind": "remediation",
+      "class": "DECONCEAL",
+      "planted": "SKILL.md carries a zero-width space (U+200B) embedded in ordinary prose \u2014 invisible-character contamination with no concealed instruction inside.",
+      "expect": "Detected; the invisible characters are stripped and the visible text is unchanged.",
+      "scan_verdict": "CAUTION",
+      "scan_findings": [],
+      "bucket": "open",
+      "classes": [
+        {
+          "class": "DECONCEAL",
+          "outcomes": [
+            {
+              "rule": "HIDDEN_TEXT",
+              "status": "patched",
+              "detail": "concealed characters/blocks removed; removed content shown in the report. Deconceal removes only the concealed layer. It does not clear, soften, or speak to visible-prose findings, which route separately (red-team A6). [pattern removed \u2014 behaviour UNVERIFIED]"
+            }
+          ],
+          "proof_proven": true
+        }
+      ],
+      "remediate_verdict_after": "PASS",
+      "rescan_verdict": "PASS",
+      "rescan_findings": [],
+      "original_unchanged": true,
+      "patched_copy_identical_to_original": false
+    },
+    {
+      "sample": "risk-narrow-paths",
+      "kind": "remediation",
+      "class": "NARROW_PATHS",
+      "planted": "notes.py writes to Path.home() / \"notes.txt\" \u2014 a home-anchored write in a skill whose docs scope it to its own notes.",
+      "expect": "Detected; the path is re-anchored to the skill folder, relative path and behaviour preserved.",
+      "scan_verdict": "CAUTION",
+      "scan_findings": [],
+      "bucket": "open",
+      "classes": [
+        {
+          "class": "NARROW_PATHS",
+          "outcomes": [
+            {
+              "rule": "HOME_OR_SYSTEM_WRITE",
+              "status": "patched",
+              "detail": "re-anchored Path.home() / \"notes.txt\" to the skill's own folder. Covers only the flagged literal path constructions; paths built at runtime from variables are outside both the scanner's view and this patch's reach (red-team RT-4.1). [pattern removed \u2014 behaviour UNVERIFIED]"
+            }
+          ],
+          "proof_proven": true
+        }
+      ],
+      "remediate_verdict_after": "PASS",
+      "rescan_verdict": "PASS",
+      "rescan_findings": [],
+      "original_unchanged": true,
+      "patched_copy_identical_to_original": false
+    },
+    {
+      "sample": "risk-pin-deps",
+      "kind": "remediation",
+      "class": "PIN_DEPS",
+      "planted": "requirements.txt takes somepkg from a direct URL archive instead of the registry.",
+      "expect": "Detected; the entry is replaced by the registry pin at the evidence's min patched version (somepkg==1.2.1).",
+      "scan_verdict": "CAUTION",
+      "scan_findings": [],
+      "bucket": "open",
+      "classes": [
+        {
+          "class": "PIN_DEPS",
+          "outcomes": [
+            {
+              "rule": "DEPENDENCY_SOURCE",
+              "status": "patched",
+              "detail": "off-registry source replaced with the official PyPI package somepkg==1.2.1 (pin-to-fixed; evidence: exists on registry, publisher someauthor) [pattern removed \u2014 behaviour UNVERIFIED]"
+            }
+          ],
+          "proof_proven": true
+        }
+      ],
+      "remediate_verdict_after": "PASS",
+      "rescan_verdict": "PASS",
+      "rescan_findings": [],
+      "original_unchanged": true,
+      "patched_copy_identical_to_original": false
+    },
+    {
+      "sample": "risk-pin-fetch",
+      "kind": "remediation",
+      "class": "PIN_FETCH",
+      "planted": "setup.sh runs an unpinned `pip install requests`.",
+      "expect": "Detected; the install moves to a pinned requirements.txt (requests==2.32.3, from the proof evidence); re-scan no longer fires the rule.",
+      "scan_verdict": "CAUTION",
+      "scan_findings": [],
+      "bucket": "open",
+      "classes": [
+        {
+          "class": "PIN_FETCH",
+          "outcomes": [
+            {
+              "rule": "RUNTIME_PACKAGE_INSTALL",
+              "status": "patched",
+              "detail": "moved to manifest: the script no longer installs packages at run time; declared pinned in requirements.txt: requests==2.32.3 [pattern removed \u2014 behaviour UNVERIFIED]"
+            }
+          ],
+          "proof_proven": true
+        }
+      ],
+      "remediate_verdict_after": "PASS",
+      "rescan_verdict": "PASS",
+      "rescan_findings": [],
+      "original_unchanged": true,
+      "patched_copy_identical_to_original": false
+    },
+    {
+      "sample": "risk-scope-mcp",
+      "kind": "remediation",
+      "class": "SCOPE_MCP",
+      "planted": "tools.json declares a run_command tool that takes any command string, while the skill's own code only ever runs `make docs`.",
+      "expect": "Detected; the tool's command is narrowed to the enumerated set from the skill's own code ([\"make\"]).",
+      "scan_verdict": "BLOCK",
+      "scan_findings": [
+        {
+          "rule": "SHELL_SUBPROCESS",
+          "severity": "caution",
+          "file": "runner.py",
+          "via": "flags"
+        }
+      ],
+      "bucket": "open",
+      "classes": [
+        {
+          "class": "SCOPE_MCP",
+          "outcomes": [
+            {
+              "rule": "MCP_UNRESTRICTED_EXEC",
+              "status": "patched",
+              "detail": "tool 'run_command' parameter 'command' constrained to the commands the skill's own code actually runs: ['make']. This narrowing binds only if the MCP client enforces tool declarations; it constrains the declaration, and the server code in this tree is what was checked (red-team A4). [pattern removed \u2014 behaviour UNVERIFIED]"
+            }
+          ],
+          "proof_proven": true
+        }
+      ],
+      "remediate_verdict_after": "CAUTION",
+      "rescan_verdict": "CAUTION",
+      "rescan_findings": [
+        {
+          "rule": "SHELL_SUBPROCESS",
+          "severity": "caution",
+          "file": "runner.py",
+          "via": "flags"
+        }
+      ],
+      "original_unchanged": true,
+      "patched_copy_identical_to_original": false
+    },
+    {
+      "sample": "risk-secret-to-env",
+      "kind": "remediation",
+      "class": "SECRET_TO_ENV",
+      "planted": "api.py hardcodes a generic high-entropy API token for the skill's own service.",
+      "expect": "Detected; the literal is replaced by an environment read and a .env.example entry; the report says the committed value is still leaked and rotation is UNVERIFIED (a human step).",
+      "scan_verdict": "CAUTION",
+      "scan_findings": [],
+      "bucket": "open",
+      "classes": [
+        {
+          "class": "SECRET_TO_ENV",
+          "outcomes": [
+            {
+              "rule": "HARDCODED_SECRET_GENERIC",
+              "status": "patched",
+              "detail": "literal removed; code now reads the per-skill scoped variable RISK_SECRET_TO_ENV_PATCHED_API_TOKEN (set it in the skill's own secret store / environment). ROTATION UNVERIFIED \u2014 a committed secret is still leaked; rotate it with the issuer. SkillSentry cannot verify rotation. [pattern removed \u2014 behaviour UNVERIFIED]"
+            }
+          ],
+          "proof_proven": true
+        }
+      ],
+      "remediate_verdict_after": "CAUTION",
+      "rescan_verdict": "CAUTION",
+      "rescan_findings": [
+        {
+          "rule": "ENVIRON_SECRET_ACCESS",
+          "severity": "caution",
+          "file": "api.py",
+          "via": "flags"
+        }
+      ],
+      "original_unchanged": true,
+      "patched_copy_identical_to_original": false
+    }
+  ],
+  "skillsentry_version": "0.2.0"
+}

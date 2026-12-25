@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="icon.png">
+<title>Proof — SkillSentry's measured results, re-runnable — SkillSentry by RakTikoo</title>
+<meta name="description" content="SkillSentry 0.2.2, measured on a 10-sample proof set on 2026-12-25: all 6 planted remediation-class risks detected, remediated and re-proven; 2 benign skills unchanged; 2 quarantine-only shapes refused — with the exact commands to re-run the measurement yourself.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>Proof: the measured results, and how to re-run them</h1>
+
+<p>SkillSentry fixes the mechanical security problems in AI-agent
+skills and then re-proves each fix with the unchanged scanner. This
+page is the claim SkillSentry can actually make — what it did on a
+small sample set built for this measurement, one planted risk per
+remediation class, plus benign skills and shapes it must refuse —
+together with the exact commands so you can re-run the measurement
+yourself and check every figure. No other tool is named or compared
+here: these are SkillSentry's numbers, including the limits.</p>
+
+<h2>The numbers (0.2.2, run 2026-12-25)</h2>
+
+<table>
+  <tr><th>Set</th><th>Samples</th><th>Result</th></tr>
+  <tr><td>Planted risk, one per remediation class</td><td>6</td><td><strong>6 of 6 detected, 6 of 6 remediated, every patch's proof proven</strong>; independent re-scan of the fixed copies: 4 PASS, 2 CAUTION (explained below)</td></tr>
+  <tr><td>Benign</td><td>2</td><td><strong>2 of 2 unchanged</strong> — the remediated copies are byte-identical to the originals; no false remediation</td></tr>
+  <tr><td>Quarantine-only shapes</td><td>2</td><td><strong>2 of 2 quarantined</strong> — nothing patched, no copy written</td></tr>
+  <tr><td>Original sample trees</td><td>10</td><td>10 of 10 byte-identical after the run — remediation only ever writes the copy</td></tr>
+</table>
+
+<p>The two CAUTION re-scans are not the planted patterns surviving.
+The SECRET_TO_ENV fix replaces a hardcoded token with an environment
+read, and the scanner notes any environment access
+(<code>ENVIRON_SECRET_ACCESS</code>) — that note is the class's
+declared, allowed consequence. The SCOPE_MCP sample's BLOCK is gone
+after narrowing; what remains is a flag-only
+<code>SHELL_SUBPROCESS</code> note on the skill's own runner code,
+which was there before remediation too. The full per-sample record
+is in the repository's
+<a href="https://github.com/RakTikoo/skillsentry/blob/main/docs/BENCHMARK_RECORD.md">benchmark record</a>.</p>
+
+<h2>Results by class</h2>
+
+<table>
+  <tr><th>Class</th><th>Planted risk</th><th>Scan</th><th>After remediation + re-scan</th></tr>
+  <tr><td>PIN_FETCH</td><td>Unpinned <code>pip install requests</code> in a setup script</td><td>CAUTION</td><td><strong>PASS</strong> — install moved to a pinned <code>requirements.txt</code></td></tr>
+  <tr><td>SECRET_TO_ENV</td><td>Hardcoded API token in code</td><td>CAUTION</td><td><strong>CAUTION</strong> — literal removed; the remaining note is the scanner flagging the new environment read itself. The report also states the committed value is still leaked and must be rotated by a human</td></tr>
+  <tr><td>SCOPE_MCP</td><td>MCP tool that runs any command string</td><td>BLOCK</td><td><strong>CAUTION</strong> — tool narrowed to the commands the skill's own code actually runs (<code>["make"]</code>); the BLOCK is gone</td></tr>
+  <tr><td>NARROW_PATHS</td><td>Write anchored to the user's home folder</td><td>CAUTION</td><td><strong>PASS</strong> — path re-anchored to the skill's own folder</td></tr>
+  <tr><td>DECONCEAL</td><td>Invisible zero-width character in the instructions</td><td>CAUTION</td><td><strong>PASS</strong> — concealed characters stripped, visible text unchanged</td></tr>
+  <tr><td>PIN_DEPS</td><td>Dependency taken from a direct URL archive</td><td>CAUTION</td><td><strong>PASS</strong> — replaced by the registry pin at the fixed version</td></tr>
+</table>
+
+<p>The two quarantine samples: a credential stealer (reads
+<code>~/.ssh/id_rsa</code> and sends it out — BLOCK) and a
+pipe-to-shell install instruction (<code>curl … | bash</code> —
+CAUTION). Both were quarantined: SkillSentry patched nothing and
+wrote no copy. A stealer with its send deleted is a stealer that
+re-scans clean, so the whole skill is refused.</p>
+
+<h2>Re-run it yourself</h2>
+
+<p>The sample set is the <code>proof/</code> folder of this
+repository: ten small skills authored for this proof, each planted
+risk documented in advance, plus the evidence file the two pinning
+classes need. The tool is SkillSentry <strong>0.2.2</strong> on the
+pinned SkillScan engine <strong>0.10.4</strong> — the CLI refuses
+any other engine version, so a re-run cannot silently measure a
+different scanner. (One cosmetic wrinkle in this release: the
+module's <code>__version__</code> string still reads 0.2.0.)</p>
+
+<pre><code>git clone https://github.com/RakTikoo/skillsentry
+cd skillsentry
+git clone https://github.com/RakTikoo/skillscan ../skillscan-0.10.4
+git -C ../skillscan-0.10.4 checkout v0.10.4
+SKILLSENTRY_SKILLSCAN_SRC=../skillscan-0.10.4 \
+  python3 proof/run_proof.py</code></pre>
+
+<p>The runner drives the real CLI — <code>scan</code>, then
+<code>remediate</code>, then a second, independent <code>scan</code>
+of the remediated copy (the re-proof) — and writes the
+machine-readable record to <code>proof/results.json</code>. Nothing
+in the samples is executed; they are read as text only.</p>
+
+<h2>Honest limits</h2>
+
+<ul>
+  <li><strong>The samples are ours.</strong> Ten small skills
+  authored for this page, one planted shape per class, in the shapes
+  the classes document. This measures that the documented behaviour
+  happens on these samples. It is <em>not</em> a detection rate over
+  real-world skills, and must not be read as one.</li>
+  <li><strong>The evidence is ours too.</strong> The pinning classes
+  need publisher/registry facts (which version to pin to); the proof
+  supplies them in <code>proof/evidence.json</code>, authored for
+  this run. In real use the operator supplies evidence from their
+  own registry lookups — and without it, those classes abstain and
+  say what they need.</li>
+  <li><strong>One sample per class.</strong> A harder shape of the
+  same class — one the class must abstain on, or quarantine — would
+  not show up in this set. The abstain and quarantine rules per
+  class are specified in <code>docs/REMEDIATION_CLASSES.md</code>
+  and exercised by the test suite (68 tests) and the larger
+  generated corpus in <code>benchmarks/</code> (152 cases; a
+  construction-correctness measure, also not a real-world detection
+  rate).</li>
+  <li><strong>Patches remove patterns; they do not verify
+  behaviour.</strong> The tool labels every patch "pattern removed —
+  behaviour UNVERIFIED". A re-scan PASS means the finding is gone
+  because the pattern is gone — never that the skill is safe, and
+  never that the patched skill still does its job.</li>
+  <li><strong>Not measured:</strong> real skills in the wild,
+  abstention rates, time saved, and whether any patched skill still
+  works. Anything not measured here is reported as not measured,
+  never estimated.</li>
+  <li><strong>Our numbers only.</strong> This page reports
+  SkillSentry's measured behaviour on SkillSentry's sample set. It
+  makes no claim about any other tool.</li>
+</ul>
+
+<footer>
+SkillSentry by RakTikoo —
+<a href="https://github.com/RakTikoo/skillsentry">github.com/RakTikoo/skillsentry</a>.
+Measured run: 2026-12-25, SkillSentry 0.2.2, SkillScan engine
+0.10.4. Full record:
+<a href="https://github.com/RakTikoo/skillsentry/blob/main/docs/BENCHMARK_RECORD.md">docs/BENCHMARK_RECORD.md</a>.
+</footer>
+
+</body>
+</html>
