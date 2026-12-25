@@ -4,6 +4,10 @@
 
 <!-- mcp-name: io.github.RakTikoo/skillsentry -->
 
+A scanner flags one of your AI-agent skills as risky — then the work starts. SkillSentry fixes the small mechanical problems it can prove (an unpinned fetch, a secret committed by mistake, an MCP tool declared far broader than the code needs), re-runs the unchanged SkillScan on the fixed copy to prove the problem is gone, and pins the vetted version.
+
+**Measured results, method, and limits:** https://raktikoo.github.io/skillsentry/proof.html
+
 **Status: phase 1 built and benchmarked (2026-12-19). Public MIT
 repo and PyPI package (`skillsentry-agent`); the hosted watch/badge
 layer is designed only and stays off until after the author's move
