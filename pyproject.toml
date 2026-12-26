@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "skillsentry-agent"
-version = "0.2.3"
+version = "0.2.4"
 description = "Remediation layer on SkillScan: fixes the mechanical security problems in AI-agent skills, re-proves each fix with the unchanged scanner, pins the vetted version, and watches it."
 readme = "README.md"
 license = { text = "MIT" }
