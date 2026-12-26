@@ -538,8 +538,8 @@ paying teams. Abuse is trivial: pin 10,000 skills and the service
 owes continuous fetching, scanning, storage, and alerting — a free
 compute oracle that also obliges the host to continuously download
 and store untrusted, sometimes malicious, code at scale, with the
-handling, abuse-report, and takedown load that implies. "Costs
-bought at India pricing" improves the margin on a cost curve whose
+handling, abuse-report, and takedown load that implies. Buying the same services at
+lower regional prices improves the margin on a cost curve whose
 *shape* is the problem.
 
 **RT-S5 — The corpus moat leaks. MAJOR.**
@@ -560,7 +560,7 @@ foundation. The badge, however, requires a hosted verifier, which
 requires authors/teams to *upload* skills (including private ones)
 to a third party, creating a data-protection surface (GDPR,
 trade-secret handling, retention) the spec never mentions, run by
-an entity that will be India-domiciled selling to US/EU teams.
+a small hosted-service entity selling to US/EU teams.
 Not fatal — but it is unpriced, undesigned, and in tension with
 the founding pitch.
 

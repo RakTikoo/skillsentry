@@ -116,7 +116,7 @@ Every remediation class carries preconditions, a transformation, a
 verification step, and explicit abstain conditions. No class ships
 without adversarial tests proving the abstains fire (see BENCHMARK.md).
 
-## 4. Users and pricing (designed now, switched on after India move)
+## 4. Users and pricing (designed now, planned for later)
 
 - Who: (a) skill *authors* and marketplaces who want their skills to
   pass review and stay passing — the "vetted" wedge; (b) teams
@@ -127,7 +127,7 @@ without adversarial tests proving the abstains fire (see BENCHMARK.md).
 - Designed pricing (NOT active): see `docs/MONETIZATION.md`. Anchor from
   the 2026-12-18 research: dev-tool security agents at CodeRabbit-like
   $24–48/dev/mo for teams; the OSS/indie tier is free as distribution.
-- Until the move: free, adoption only, H-1B gate applies — no
+- Until switch-on: free, adoption only — no
   advertising, launch posts, paid listings, or money enquiries answered
   (surface them to Rakshit unanswered).
 

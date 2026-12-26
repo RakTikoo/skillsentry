@@ -1,8 +1,8 @@
 # Monetization plan — designed now, switched on later
 
-**Status: DESIGN ONLY. Nothing is charged, advertised, or sold while
-the H-1B gate is on. The switch-on point is after the move to India
-(Feb–Mar 2027), with the business set up there first.**
+**Status: DESIGN ONLY. Nothing is charged, advertised, or sold for
+now. The switch-on point is a later phase, with the business set
+up first.**
 
 ## The split (open core)
 
@@ -90,12 +90,13 @@ The hosted layer may not switch on until all four exist, in writing:
 
 ## Timeline
 
-1. **Now → India move:** build, benchmark publicly, prove-or-kill user
+1. **Now → switch-on:** build, benchmark publicly, prove-or-kill user
    test (free), waitlist only. No prices shown, no payment links.
-2. **Switch-on (post-move, business entity + payment rails in place):**
-   hosted watch launches first (closest to the recurring outcome),
-   badge service second, on the shared FabReady chassis. Spend stays
-   proportional to paying usage; costs bought at India pricing where
-   offered (Rakshit's standing note, 2026-12-18).
+2. **Switch-on (a later phase, business entity + payment rails
+   in place):** hosted watch launches first (closest to the
+   recurring outcome), badge service second, on the shared
+   FabReady chassis. Spend stays proportional to paying usage;
+   costs bought at the lowest regional pricing where offered
+   (Rakshit's standing note, 2026-12-18).
 3. **After first paying cohort:** team tier, second ecosystem's
    marketplace integration.

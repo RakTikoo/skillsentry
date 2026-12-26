@@ -13,7 +13,7 @@ OpenClaw) — with one ask:
 
 Recruitment posts are public-facing → drafted locally, posted only on
 Rakshit's go-ahead, with the approval count stated. No advertising, no
-paid promotion (H-1B gate). Reddit is out (standing ruling from the
+paid promotion. Reddit is out (standing ruling from the
 FabReady ramp); the SkillScan repo community and direct asks to known
 skill authors are the channels.
 

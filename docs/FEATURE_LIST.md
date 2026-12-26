@@ -8,10 +8,10 @@ removes. An item that cannot name its pain is cut or marked
 
 Phases: **built** (phase 1, in the repo today) · **next** (designed,
 sequenced next) · **later** (designed or clearly implied, not yet
-sequenced) · **hosted-layer** (paid layer, design only — H-1B gate:
-nothing monetised, advertised, or launched now; switch-on only after
-the India move, and only when the A8 preconditions in
-docs/MONETIZATION.md are met).
+sequenced) · **hosted-layer** (paid layer, design only:
+nothing monetised, advertised, or launched now; switch-on is
+planned for a later phase, and only when the A8 preconditions
+in docs/MONETIZATION.md are met).
 
 Grounding: SPEC.md (incl. §7 amendments), docs/REMEDIATION_CLASSES.md,
 docs/ARCHITECTURE.md, docs/BENCHMARK.md, docs/PROVE_OR_KILL.md,
@@ -407,7 +407,7 @@ never cleaned into something installable.
   join the corpus alongside generated cases; held-out rates reported
   separately from dev-exposed ones, SkillScan-style.
 
-## 10. Hosted layer (design only — H-1B gate + A8 preconditions)
+## 10. Hosted layer (design only — planned for later; A8 preconditions)
 
 ### 43. Hosted continuous watch service — **hosted-layer**
 - **Pain:** watching every update of every skill a team runs,

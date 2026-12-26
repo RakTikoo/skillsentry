@@ -10,8 +10,8 @@ A scanner flags one of your AI-agent skills as risky — then the work starts. S
 
 **Status: phase 1 built and benchmarked (2026-12-19). Public MIT
 repo and PyPI package (`skillsentry-agent`); the hosted watch/badge
-layer is designed only and stays off until after the author's move
-to India. The local guard/watch agent layer (`guard` + polling
+layer is designed only and stays off for now; it is planned for
+a later phase. The local guard/watch agent layer (`guard` + polling
 `watch`, below) and the MCP server front door (`skillsentry mcp`,
 below) are built locally (2026-12-19) and not yet in a published
 release.**
@@ -213,8 +213,8 @@ no patch — the class abstains and says what it needs.
   set in `proof/`, per-sample results, caveats, reproduction)
 - `docs/PROVE_OR_KILL.md` — the 12–15 user test, kill/prove criteria
   (including an instant-kill clause for ever clearing a quarantine)
-- `docs/MONETIZATION.md` — the paid-later plan (designed now, off
-  until after the India move), including the A8 switch-on
+- `docs/MONETIZATION.md` — the paid-later plan (designed now,
+  planned for a later phase), including the A8 switch-on
   preconditions
 
 ## Next milestone (prove-or-kill, not a launch)

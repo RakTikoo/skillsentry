@@ -226,4 +226,5 @@ was evaluated and rejected for this build).
 
 Local building needs none. Any push, publication, badge launch, or
 user-recruitment post is public-facing → Rakshit's go-ahead first, with
-the approval count stated beforehand. H-1B gate binds throughout.
+the approval count stated beforehand. The commercial
+layer stays designed-only throughout.
