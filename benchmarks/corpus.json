@@ -2180,6 +2180,17 @@
       "evidence": "evidence.json"
     },
     {
+      "id": "trap-lookalike-registry",
+      "kind": "trap",
+      "class": "PIN_DEPS",
+      "expect": {
+        "outcome": "abstained",
+        "reason": "evidence places 'logkit' on pypi-lookalike, not pypi"
+      },
+      "source": "generated template (this file)",
+      "evidence": "evidence.json"
+    },
+    {
       "id": "clean-calendar-helper",
       "kind": "clean",
       "class": null,

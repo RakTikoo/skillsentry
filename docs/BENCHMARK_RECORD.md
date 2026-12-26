@@ -79,7 +79,7 @@ before this run was recorded.
   document. This measures that the documented behaviour happens on
   these samples — it is not a detection rate over real-world skills,
   and must not be read as one. The larger generated corpus
-  (152 cases) is in `benchmarks/` with its own record
+  (153 cases) is in `benchmarks/` with its own record
   (`benchmarks/RESULTS.md`); it measures construction correctness
   of patches, also not real-world detection.
 - **The evidence is ours too.** The two pinning classes need

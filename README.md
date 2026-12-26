@@ -63,10 +63,10 @@ what was checked, by which scanner version, and what was NOT covered.
   MCP front door (protocol handshake and tool set, verbatim
   verdicts through the server, quarantine refusal, original-tree
   immutability, stdio session end to end).
-- Benchmark (152 generated cases; `benchmarks/RESULTS.md`):
+- Benchmark (153 generated cases; `benchmarks/RESULTS.md`):
   patch precision 100% (120/120 patched outcomes, construction-
   checked), remediation recall 100% (120/120), must-abstain 100%
-  (22/22 adversarial + trap cases), clean controls untouched
+  (23/23 adversarial + trap cases), clean controls untouched
   (10/10). Round 1 of this benchmark caught two stealer shapes
   escaping quarantine (must-abstain 72.7%); the classifier fixes
   are recorded in SPEC.md §7 and the round history in
