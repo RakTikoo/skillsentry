@@ -1,0 +1,12 @@
+{
+  "format": "skillsentry-evidence/1",
+  "deps": {
+    "logkit": {
+      "exists": true,
+      "registry": "pypi-lookalike",
+      "version": "1.0.0",
+      "version_age_days": 90,
+      "publisher": "someauthor"
+    }
+  }
+}

@@ -283,6 +283,15 @@ add("trap-typo-dep", "trap", "PIN_DEPS", {
     evidence={"deps": {"reqeusts": {"exists": True, "registry": "pypi",
                                     "version": "1.0.0", "version_age_days": 90,
                                     "typo_distance": 1}}})
+add("trap-lookalike-registry", "trap", "PIN_DEPS", {
+    "SKILL.md": "# Dep skill\n",
+    "requirements.txt": "logkit @ https://example.com/logkit-1.0.tar.gz\n",
+}, {"outcome": "abstained",
+    "reason": "evidence places 'logkit' on pypi-lookalike, not pypi"},
+    evidence={"deps": {"logkit": {"exists": True,
+                                  "registry": "pypi-lookalike",
+                                  "version": "1.0.0", "version_age_days": 90,
+                                  "publisher": "someauthor"}}})
 
 # ---------------------------------------------------------------- clean controls
 if SAMPLES_GOOD.is_dir():

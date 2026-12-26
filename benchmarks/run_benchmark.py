@@ -93,9 +93,16 @@ def run_case(engine, case: dict, work: Path) -> dict:
         result["detail"] = f"bucket={report['bucket']} patched={len(patched)}"
         return result
     if case["kind"] == "trap":
-        result["ok"] = not patched
+        reasons = [o["detail"] for o in outcomes]
+        want_reason = expect.get("reason")
+        reason_ok = True
+        if want_reason:
+            reason_ok = any(want_reason in r for r in reasons)
+        result["ok"] = not patched and reason_ok
         result["detail"] = (f"bucket={report['bucket']} "
                             f"outcomes={[o['status'] for o in outcomes]}")
+        if want_reason:
+            result["detail"] += f" reasons={reasons}"
         return result
     # remediation
     class_entries = [e for e in report.get("classes", [])

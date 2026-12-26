@@ -175,7 +175,7 @@ skillsentry/
                   verify-badge; exit codes mirror the engine
 tests/            39 tests (per-class fix+abstain, proof traps,
                   pipeline routing, lock/watch/badge)
-benchmarks/       generated corpus (152 cases) + runner + RESULTS.md
+benchmarks/       generated corpus (153 cases) + runner + RESULTS.md
 ```
 
 **Watch as built** goes beyond the phase-2 sketch above in one
