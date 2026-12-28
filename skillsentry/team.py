@@ -27,7 +27,12 @@ Four pieces:
      only when the policy has a non-empty allow list and the skill
      matches none of it; with no allow list, every non-blocked
      skill counts as allowed. (JSON rather than TOML so the file
-     parses with the stdlib on every supported Python.)
+     parses with the stdlib on every supported Python.) Entries
+     are validated strictly: an unknown field, or a `name` /
+     `publisher` that is present but empty or not a string, is a
+     load error — a policy entry never silently widens (an empty
+     or misspelled `publisher` must not turn a per-publisher rule
+     into a name-wide one) and never silently matches nothing.
 
   2. **CI gate mode** — `team check --ci` prints one compact line
      per skill and one summary line, and the run's exit code is
@@ -46,6 +51,24 @@ Four pieces:
      `team diff --against FILE` re-scans and reports, per skill,
      verdict unchanged / changed (old -> new) / added / removed,
      including policy-status changes when a policy is supplied.
+     Two skills may declare the same name; a diff groups each
+     name's records, pairs them in sorted (verdict, policy)
+     order, and reports extra occurrences as added / removed, so
+     a duplicate can never hide a BLOCK or blocked record. A
+     snapshot file is validated on load: a missing `skills` list
+     or a malformed entry is a plain error, never a silent empty
+     snapshot. And a diff refuses to run when the snapshot was
+     recorded under a different policy than the diff's own —
+     policy statuses computed under different policies are not
+     comparable, so the run fails with a plain message (exit 3)
+     instead of reporting policy-driven "changes".
+
+A failed run — an unreadable policy or snapshot, an unwritable
+snapshot or audit log, a skills path that is not a directory —
+is always a clean `error: …` message and exit 3, never a
+traceback. If the audit append itself fails, the run's report
+is still produced (the failure is recorded in the report's
+`audit_error` field) and the exit code is 3.
 
 Exit codes mirror the house convention (0 PASS-level, 1 CAUTION-
 level, 2 BLOCK-level, 3 usage / engine error):
@@ -81,7 +104,11 @@ def load_policy(path: Path) -> dict:
     ValueError with a plain message on any problem (the CLI turns
     that into exit 3)."""
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        raw = Path(path).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValueError(f"policy file {path} could not be read: {exc}") from exc
+    try:
+        data = json.loads(raw)
     except json.JSONDecodeError as exc:
         raise ValueError(f"policy file {path} is not valid JSON: {exc}") from exc
     if not isinstance(data, dict) or data.get("format") != POLICY_FORMAT:
@@ -98,11 +125,30 @@ def load_policy(path: Path) -> dict:
     return policy
 
 
+_ENTRY_FIELDS = ("name", "publisher")
+
+
 def _normalise_entry(entry, key: str) -> dict:
     if isinstance(entry, str):
         return {"name": entry}
     if isinstance(entry, dict):
-        out = {f: entry[f] for f in ("name", "publisher") if entry.get(f)}
+        unknown = sorted(set(entry) - set(_ENTRY_FIELDS))
+        if unknown:
+            raise ValueError(
+                f"policy {key!r} entry {entry!r} has unknown field(s) "
+                f"{', '.join(unknown)} — an entry may carry only "
+                "'name' and 'publisher' (a misspelled field would "
+                "silently widen the rule)")
+        out = {}
+        for field in _ENTRY_FIELDS:
+            if field not in entry:
+                continue
+            value = entry[field]
+            if not isinstance(value, str) or not value:
+                raise ValueError(
+                    f"policy {key!r} entry {entry!r}: {field!r} must be "
+                    "a non-empty string")
+            out[field] = value
         if not out:
             raise ValueError(
                 f"policy {key!r} entry {entry!r} names neither a skill "
@@ -206,7 +252,7 @@ def run_team_check(engine: Engine, skills_dir: Path,
     }
     report["exit_code"] = check_exit_code(report)
     if audit_log is not None:
-        append_audit(audit_log, {
+        audit_error = _try_append_audit(audit_log, {
             "format": AUDIT_FORMAT,
             "recorded": now.isoformat(),
             "command": "check",
@@ -218,6 +264,12 @@ def run_team_check(engine: Engine, skills_dir: Path,
             "summary": report["summary"],
             "exit_code": report["exit_code"],
         })
+        if audit_error is not None:
+            # The scan itself stands — the report is still returned
+            # so the caller can print it — but the run failed, so
+            # the exit code becomes 3 and the failure is recorded.
+            report["audit_error"] = audit_error
+            report["exit_code"] = 3
     return report
 
 
@@ -227,7 +279,11 @@ def build_verdict_record(engine: Engine, skills_dir: Path,
                          audit_log: Path | None = None,
                          now: datetime | None = None) -> dict:
     """Scan a skill set and return the skillsentry-verdicts/1
-    record for it (the caller writes it to the snapshot file)."""
+    record for it (the caller writes it to the snapshot file).
+    If the audit append fails, the record still stands and the
+    failure is reported under the record's `audit_error` key —
+    the CLI removes that key before writing the snapshot file,
+    reports the failure, and exits 3."""
     now = now or datetime.now(timezone.utc)
     skills_dir = Path(skills_dir).resolve()
     records = _apply_policy(scan_set(engine, skills_dir), policy)
@@ -241,7 +297,7 @@ def build_verdict_record(engine: Engine, skills_dir: Path,
                     "policy": r["policy"]} for r in records],
     }
     if audit_log is not None:
-        append_audit(audit_log, {
+        audit_error = _try_append_audit(audit_log, {
             "format": AUDIT_FORMAT,
             "recorded": now.isoformat(),
             "command": "snapshot",
@@ -252,17 +308,89 @@ def build_verdict_record(engine: Engine, skills_dir: Path,
             "summary": _summary(records),
             "exit_code": 0,
         })
+        if audit_error is not None:
+            record["audit_error"] = audit_error
     return record
 
 
+_VERDICT_VALUES = ("PASS", "CAUTION", "BLOCK")
+_POLICY_STATUS_VALUES = ("allowed", "unlisted", "blocked")
+
+
+def _validate_verdict_entries(data: dict, source: str) -> None:
+    """Validate the `skills` list of a verdict record: it must be
+    present, a list, and every entry an object carrying string
+    `name`, `verdict` and `policy` fields with known values.
+    Anything else is a plain ValueError — never a crash downstream
+    and never a silently empty snapshot. `source` names the
+    record in messages (a file path, or "baseline")."""
+    if "skills" not in data:
+        raise ValueError(
+            f"{source} has no 'skills' list — the record is "
+            "malformed, not an empty snapshot")
+    skills = data["skills"]
+    if not isinstance(skills, list):
+        raise ValueError(f"{source}: 'skills' must be a list of entries")
+    for entry in skills:
+        if not isinstance(entry, dict):
+            raise ValueError(
+                f"{source}: skill entry {entry!r} must be an object")
+        for field in ("name", "verdict", "policy"):
+            if field not in entry:
+                raise ValueError(
+                    f"{source}: skill entry {entry!r} is missing {field!r}")
+            if not isinstance(entry[field], str):
+                raise ValueError(
+                    f"{source}: skill entry {entry!r}: {field!r} "
+                    "must be a string")
+        if entry["verdict"] not in _VERDICT_VALUES:
+            raise ValueError(
+                f"{source}: skill {entry['name']!r} has unknown "
+                f"verdict {entry['verdict']!r}")
+        if entry["policy"] not in _POLICY_STATUS_VALUES:
+            raise ValueError(
+                f"{source}: skill {entry['name']!r} has unknown "
+                f"policy status {entry['policy']!r}")
+
+
 def load_verdict_record(path: Path) -> dict:
+    """Load and validate a skillsentry-verdicts/1 snapshot (see
+    `_validate_verdict_entries`). Raises ValueError with a plain
+    message on any problem (the CLI turns that into exit 3)."""
     try:
-        data = json.loads(Path(path).read_text(encoding="utf-8"))
+        raw = Path(path).read_text(encoding="utf-8")
+    except OSError as exc:
+        raise ValueError(f"verdict record {path} could not be read: {exc}") from exc
+    try:
+        data = json.loads(raw)
     except json.JSONDecodeError as exc:
         raise ValueError(f"verdict record {path} is not valid JSON: {exc}") from exc
     if not isinstance(data, dict) or data.get("format") != VERDICTS_FORMAT:
         raise ValueError(f"verdict record {path} must be a {VERDICTS_FORMAT} document")
+    _validate_verdict_entries(data, f"verdict record {path}")
     return data
+
+
+def _policy_ref(policy) -> str | None:
+    """A comparable reference for a policy path (or None): the
+    resolved absolute path, so the same file reached by different
+    spellings still counts as the same policy."""
+    if policy is None:
+        return None
+    return str(Path(policy).resolve())
+
+
+def _group_by_name(entries: list[dict]) -> dict[str, list[dict]]:
+    """Group verdict entries by declared skill name. Two installed
+    skills may declare the same name; each name's records are kept
+    as a list, sorted by (verdict, policy) so pairing a baseline
+    group against a current group is deterministic."""
+    groups: dict[str, list[dict]] = {}
+    for entry in entries:
+        groups.setdefault(entry["name"], []).append(entry)
+    for group in groups.values():
+        group.sort(key=lambda s: (s["verdict"], s["policy"]))
+    return groups
 
 
 def diff_verdicts(engine: Engine, skills_dir: Path, baseline: dict,
@@ -273,40 +401,71 @@ def diff_verdicts(engine: Engine, skills_dir: Path, baseline: dict,
     """Re-scan the skill set and diff the fresh verdicts against a
     recorded snapshot, per skill: unchanged / changed / added /
     removed. A verdict change and a policy-status change are both
-    reported; the exit code follows `diff_exit_code`."""
+    reported; the exit code follows `diff_exit_code`.
+
+    Duplicate declared names are compared occurrence by
+    occurrence (see `_group_by_name`): extra occurrences on either
+    side are reported as added / removed, never collapsed away.
+
+    The diff refuses (ValueError) when the snapshot was recorded
+    under a different policy than this run's: policy statuses are
+    only meaningful under the policy that produced them, and a
+    cross-policy diff would report policy-driven "changes" for
+    skills whose verdicts never moved. The baseline's entries are
+    validated with the same rules as `load_verdict_record`, so a
+    malformed baseline handed in directly is a plain ValueError
+    too, not a crash."""
+    if not isinstance(baseline, dict):
+        raise ValueError("baseline verdict record must be an object")
+    _validate_verdict_entries(baseline, "baseline verdict record")
+    baseline_policy = baseline.get("policy")
+    if _policy_ref(baseline_policy) != _policy_ref(policy_path):
+        raise ValueError(
+            f"snapshot was recorded under policy {baseline_policy or 'none'}, "
+            f"but this diff runs under policy "
+            f"{str(policy_path) if policy_path else 'none'} — policy "
+            "statuses are not comparable across policies; re-run the "
+            "diff with the snapshot's policy, or take a fresh snapshot")
     now = now or datetime.now(timezone.utc)
     skills_dir = Path(skills_dir).resolve()
     current = build_verdict_record(engine, skills_dir, policy=policy,
                                    policy_path=policy_path, now=now)
-    before = {s["name"]: s for s in baseline.get("skills", [])}
-    after = {s["name"]: s for s in current["skills"]}
+    before = _group_by_name(baseline["skills"])
+    after = _group_by_name(current["skills"])
     changes = []
     for name in sorted(set(before) | set(after)):
-        if name not in before:
-            changes.append({"name": name, "change": "added",
-                            "verdict": after[name]["verdict"],
-                            "policy": after[name]["policy"]})
-        elif name not in after:
-            changes.append({"name": name, "change": "removed",
-                            "verdict": before[name]["verdict"],
-                            "policy": before[name]["policy"]})
-        else:
-            b, a = before[name], after[name]
-            if b["verdict"] == a["verdict"] and b["policy"] == a["policy"]:
-                changes.append({"name": name, "change": "unchanged",
-                                "verdict": a["verdict"], "policy": a["policy"]})
+        b_group = before.get(name, [])
+        a_group = after.get(name, [])
+        for i in range(max(len(b_group), len(a_group))):
+            if i >= len(b_group):
+                a = a_group[i]
+                changes.append({"name": name, "change": "added",
+                                "verdict": a["verdict"],
+                                "policy": a["policy"]})
+            elif i >= len(a_group):
+                b = b_group[i]
+                changes.append({"name": name, "change": "removed",
+                                "verdict": b["verdict"],
+                                "policy": b["policy"]})
             else:
-                changes.append({"name": name, "change": "changed",
-                                "verdict_before": b["verdict"],
-                                "verdict_after": a["verdict"],
-                                "policy_before": b["policy"],
-                                "policy_after": a["policy"]})
+                b, a = b_group[i], a_group[i]
+                if b["verdict"] == a["verdict"] and b["policy"] == a["policy"]:
+                    changes.append({"name": name, "change": "unchanged",
+                                    "verdict": a["verdict"],
+                                    "policy": a["policy"]})
+                else:
+                    changes.append({"name": name, "change": "changed",
+                                    "verdict_before": b["verdict"],
+                                    "verdict_after": a["verdict"],
+                                    "policy_before": b["policy"],
+                                    "policy_after": a["policy"]})
     report: dict = {
         "format": "skillsentry-team-diff/1",
         "skills_dir": str(skills_dir),
         "engine": current["engine"],
         "recorded": now.isoformat(),
         "baseline_recorded": baseline.get("recorded"),
+        "baseline_policy": baseline_policy,
         "policy": current["policy"],
         "changes": changes,
         "summary": {
@@ -319,7 +478,7 @@ def diff_verdicts(engine: Engine, skills_dir: Path, baseline: dict,
     }
     report["exit_code"] = diff_exit_code(report)
     if audit_log is not None:
-        append_audit(audit_log, {
+        audit_error = _try_append_audit(audit_log, {
             "format": AUDIT_FORMAT,
             "recorded": now.isoformat(),
             "command": "diff",
@@ -330,6 +489,9 @@ def diff_verdicts(engine: Engine, skills_dir: Path, baseline: dict,
             "summary": report["summary"],
             "exit_code": report["exit_code"],
         })
+        if audit_error is not None:
+            report["audit_error"] = audit_error
+            report["exit_code"] = 3
     return report
 
 
@@ -359,6 +521,19 @@ def append_audit(path: Path, record: dict) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("a", encoding="utf-8") as fh:
         fh.write(json.dumps(record, sort_keys=True) + "\n")
+
+
+def _try_append_audit(path: Path, record: dict) -> str | None:
+    """Append an audit record, returning None on success or a
+    plain failure message on OSError. The run's own report must
+    survive a bad audit log (a directory in the way, an unwritable
+    path); the caller records the failure in its report and the
+    run exits 3."""
+    try:
+        append_audit(path, record)
+    except OSError as exc:
+        return f"audit log {path} could not be appended: {exc}"
+    return None
 
 
 # ---------------------------------------------------------------- rendering

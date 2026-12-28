@@ -186,14 +186,21 @@ def main(argv: list[str] | None = None) -> int:
                     print(render_team_ci(report))
                 else:
                     print(render_team_text(report))
+                if report.get("audit_error"):
+                    print(f"error: {report['audit_error']}", file=sys.stderr)
+                    return 3
                 return report["exit_code"]
             if args.team_command == "snapshot":
                 record = build_verdict_record(engine, Path(args.path), policy=policy,
                                               policy_path=policy_path, audit_log=audit_log)
+                audit_error = record.pop("audit_error", None)
                 out = Path(args.out)
                 out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
                 print(f"Recorded {len(record['skills'])} verdict(s) to {out}")
+                if audit_error:
+                    print(f"error: {audit_error}", file=sys.stderr)
+                    return 3
                 return 0
             if args.team_command == "diff":
                 baseline = load_verdict_record(Path(args.against))
@@ -201,6 +208,9 @@ def main(argv: list[str] | None = None) -> int:
                                        policy_path=policy_path, audit_log=audit_log)
                 print(render_json(report) if args.format == "json"
                       else render_diff_text(report))
+                if report.get("audit_error"):
+                    print(f"error: {report['audit_error']}", file=sys.stderr)
+                    return 3
                 return report["exit_code"]
         if args.command == "scan":
             report = scan_skill(engine, Path(args.path))
@@ -262,7 +272,14 @@ def main(argv: list[str] | None = None) -> int:
     except EngineError as exc:
         print(f"error: {exc}", file=sys.stderr)
         return 3
-    except (ValueError, FileNotFoundError) as exc:
+    except (ValueError, OSError) as exc:
+        # ValueError: a malformed policy / snapshot or a refused
+        # cross-policy diff. OSError (incl. FileNotFoundError): an
+        # unreadable input or unwritable output — a directory where
+        # a file was expected, a file where a directory was
+        # expected. Both are run failures: clean message, exit 3,
+        # never a traceback (whose default exit 1 a CI gate would
+        # misread as a CAUTION-level result).
         print(f"error: {exc}", file=sys.stderr)
         return 3
     return 3

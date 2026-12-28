@@ -210,7 +210,11 @@ narrowed by publisher:
 An entry matches a skill when every field it carries equals the
 skill's own declared identity; a block match always wins. A skill
 is *unlisted* only when the policy has a non-empty allow list and
-the skill matches none of it. `team check` scans the set, applies
+the skill matches none of it. Entries are validated strictly: an
+unknown field, or a `name` / `publisher` that is present but
+empty or not a string, fails the load with a plain error — an
+entry never silently widens into a name-wide rule, and never
+silently matches nothing. `team check` scans the set, applies
 the policy, and reports each skill's verdict and policy status.
 Its exit code is the gate: **2** when a blocked skill is present
 or any verdict is BLOCK, **1** when an unlisted skill is present
@@ -225,6 +229,10 @@ one JSON line (`skillsentry-audit/1`) recording when the run
 happened, what was scanned, each skill's verdict and policy
 status, the run's summary, and its exit code. The log is a local
 file, append-only from this layer, and nothing is sent anywhere.
+If the append itself fails (an unwritable path, a directory in
+the way), the run's report is still printed, the failure is
+reported, and the run exits **3** — a failed run never looks
+like a passed gate, and never crashes with a traceback.
 
 **Pinned verdict history.** `team snapshot --out FILE` records
 the set's verdicts (`skillsentry-verdicts/1`). A later
@@ -232,7 +240,17 @@ the set's verdicts (`skillsentry-verdicts/1`). A later
 unchanged, verdict changed (old → new), policy status changed,
 added, or removed. Diff exits **2** when a skill changed to
 BLOCK or became blocked, **1** when anything else changed,
-**0** when nothing changed.
+**0** when nothing changed. A snapshot is validated on load —
+a missing `skills` list or a malformed entry is a plain error,
+not a silent empty snapshot. Two skills may declare the same
+name; a diff compares each name's records occurrence by
+occurrence, so a removed duplicate is reported and a BLOCK
+record can never hide behind a same-named clean one. And a
+diff refuses to run when the snapshot was recorded under a
+different policy than the diff's own: policy statuses are only
+comparable under one policy, so the run fails with a plain
+message (exit **3**) instead of reporting policy-driven
+"changes".
 
 The hard rules below apply unchanged through this layer: the
 policy can report a BLOCK, never clear one; an unlisted or

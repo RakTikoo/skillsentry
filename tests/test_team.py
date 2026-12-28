@@ -4,10 +4,18 @@ The policy-matching tests need no engine. The run tests scan two
 known fixtures — a benign PASS skill built inline, and the engine's
 own ssh-stealer sample (verdict BLOCK) — through the unchanged
 engine, exactly as the rest of the suite does.
+
+The validation / run-failure classes are regression tests for the
+2026-12-28 adversarial bug check (six bugs: run failures crashing
+with exit 1, duplicate names collapsing in diff, malformed
+snapshots crashing diff, silently widening policy entries,
+non-string policy values, cross-policy diffs).
 """
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import shutil
 import tempfile
@@ -238,6 +246,304 @@ class VerdictHistoryTests(unittest.TestCase):
         by_name2 = {c["name"]: c["change"] for c in report2["changes"]}
         self.assertEqual(by_name2["other"], "removed")
         self.assertEqual(report2["exit_code"], 1)
+
+
+class PolicyValidationTests(unittest.TestCase):
+    """Bugs 4 and 5: a policy entry must never silently widen
+    (empty / null / misspelled publisher) or silently match
+    nothing (non-string values). All are load errors."""
+
+    def load(self, doc) -> dict:
+        tmp = Path(tempfile.mkdtemp(prefix="skillsentry-policy-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        path = tmp / "policy.json"
+        path.write_text(json.dumps(doc), encoding="utf-8")
+        return load_policy(path)
+
+    def assert_policy_rejected(self, entry):
+        with self.assertRaises(ValueError):
+            self.load({"format": "skillsentry-policy/1",
+                       "allow": [entry], "block": []})
+
+    def test_empty_publisher_rejected(self):
+        self.assert_policy_rejected({"name": "deploy", "publisher": ""})
+
+    def test_null_publisher_rejected(self):
+        self.assert_policy_rejected({"name": "deploy", "publisher": None})
+
+    def test_misspelled_publisher_key_rejected(self):
+        self.assert_policy_rejected({"name": "deploy", "Publisher": "acme"})
+
+    def test_unknown_entry_key_rejected(self):
+        self.assert_policy_rejected({"name": "deploy", "note": "x"})
+
+    def test_nonstring_name_rejected(self):
+        self.assert_policy_rejected({"name": 123})
+
+    def test_nonstring_publisher_rejected(self):
+        self.assert_policy_rejected({"publisher": 42})
+
+    def test_boolean_name_rejected(self):
+        self.assert_policy_rejected({"name": True})
+
+    def test_empty_name_rejected(self):
+        self.assert_policy_rejected({"name": ""})
+
+    def test_policy_path_is_a_directory_is_a_plain_error(self):
+        tmp = Path(tempfile.mkdtemp(prefix="skillsentry-policy-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        with self.assertRaises(ValueError):
+            load_policy(tmp)
+
+
+class VerdictRecordValidationTests(unittest.TestCase):
+    """Bug 3: a malformed snapshot must be a plain load error —
+    never a crash in diff, never a silent empty snapshot."""
+
+    def load(self, doc) -> dict:
+        tmp = Path(tempfile.mkdtemp(prefix="skillsentry-verdicts-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        path = tmp / "verdicts.json"
+        path.write_text(json.dumps(doc), encoding="utf-8")
+        return load_verdict_record(path)
+
+    def assert_record_rejected(self, doc):
+        with self.assertRaises(ValueError):
+            self.load(doc)
+
+    def base(self, skills):
+        return {"format": "skillsentry-verdicts/1", "skills": skills}
+
+    def test_missing_skills_key_rejected(self):
+        self.assert_record_rejected({"format": "skillsentry-verdicts/1"})
+
+    def test_skills_dict_rejected(self):
+        self.assert_record_rejected(self.base({"wordcount": {}}))
+
+    def test_skills_null_rejected(self):
+        self.assert_record_rejected(self.base(None))
+
+    def test_string_entry_rejected(self):
+        self.assert_record_rejected(self.base(["wordcount"]))
+
+    def test_entry_missing_verdict_rejected(self):
+        self.assert_record_rejected(self.base(
+            [{"name": "wordcount", "policy": "allowed"}]))
+
+    def test_entry_missing_policy_rejected(self):
+        self.assert_record_rejected(self.base(
+            [{"name": "wordcount", "verdict": "PASS"}]))
+
+    def test_entry_missing_name_rejected(self):
+        self.assert_record_rejected(self.base(
+            [{"verdict": "PASS", "policy": "allowed"}]))
+
+    def test_entry_nonstring_verdict_rejected(self):
+        self.assert_record_rejected(self.base(
+            [{"name": "wordcount", "verdict": 0, "policy": "allowed"}]))
+
+    def test_entry_unknown_verdict_rejected(self):
+        self.assert_record_rejected(self.base(
+            [{"name": "wordcount", "verdict": "PASSED", "policy": "allowed"}]))
+
+    def test_entry_unknown_policy_status_rejected(self):
+        self.assert_record_rejected(self.base(
+            [{"name": "wordcount", "verdict": "PASS", "policy": "ok"}]))
+
+    def test_verdict_path_is_a_directory_is_a_plain_error(self):
+        tmp = Path(tempfile.mkdtemp(prefix="skillsentry-verdicts-"))
+        self.addCleanup(shutil.rmtree, tmp, True)
+        with self.assertRaises(ValueError):
+            load_verdict_record(tmp)
+
+    def test_valid_record_round_trips(self):
+        skills = make_skills_dir({"wordcount": BENIGN})
+        self.addCleanup(shutil.rmtree, skills.parent, True)
+        record = build_verdict_record(engine(), skills, now=NOW)
+        loaded = self.load(record)
+        self.assertEqual(loaded["skills"], record["skills"])
+
+    def test_diff_rejects_a_malformed_baseline_handed_in_directly(self):
+        skills = make_skills_dir({"wordcount": BENIGN})
+        self.addCleanup(shutil.rmtree, skills.parent, True)
+        with self.assertRaises(ValueError):
+            diff_verdicts(engine(), skills,
+                          {"format": "skillsentry-verdicts/1"}, now=NOW)
+        with self.assertRaises(ValueError):
+            diff_verdicts(engine(), skills,
+                          {"format": "skillsentry-verdicts/1",
+                           "skills": [{"name": "wordcount",
+                                       "policy": "allowed"}]},
+                          now=NOW)
+
+
+class DuplicateNameDiffTests(unittest.TestCase):
+    """Bug 2: two skills declaring the same name must not
+    collapse into one diff entry — a removed duplicate, and a
+    BLOCK record behind a duplicate, must stay visible."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="skillsentry-team-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+
+    def test_removed_duplicate_is_reported(self):
+        skills = make_skills_dir({"dir-a": BENIGN, "dir-b": BENIGN})
+        self.addCleanup(shutil.rmtree, skills.parent, True)
+        record = build_verdict_record(engine(), skills, now=NOW)
+        self.assertEqual(len(record["skills"]), 2)
+        shutil.rmtree(skills / "dir-b")
+        report = diff_verdicts(engine(), skills, record, now=NOW)
+        kinds = sorted(c["change"] for c in report["changes"])
+        self.assertEqual(kinds, ["removed", "unchanged"])
+        self.assertEqual(report["summary"]["compared"], 2)
+        self.assertEqual(report["exit_code"], 1)
+
+    def test_duplicate_baseline_cannot_mask_a_block(self):
+        skills = make_skills_dir({"wordcount": BENIGN})
+        self.addCleanup(shutil.rmtree, skills.parent, True)
+        baseline = {
+            "format": "skillsentry-verdicts/1",
+            "recorded": NOW.isoformat(),
+            "policy": None,
+            "skills": [
+                {"name": "wordcount", "verdict": "BLOCK", "policy": "blocked"},
+                {"name": "wordcount", "verdict": "PASS", "policy": "allowed"},
+            ],
+        }
+        report = diff_verdicts(engine(), skills, baseline, now=NOW)
+        self.assertNotEqual(report["exit_code"], 0)
+        self.assertTrue(any(
+            c.get("verdict_before") == "BLOCK" or c.get("verdict") == "BLOCK"
+            for c in report["changes"]),
+            "the baseline BLOCK record must appear in the diff")
+
+
+class CrossPolicyDiffTests(unittest.TestCase):
+    """Bug 6: a diff must refuse when the snapshot was recorded
+    under a different policy than the diff's own."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="skillsentry-team-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.skills = make_skills_dir({"wordcount": BENIGN})
+        self.addCleanup(shutil.rmtree, self.skills.parent, True)
+
+    def policy(self, name: str):
+        path = self.tmp / name
+        path.write_text(json.dumps(
+            {"format": "skillsentry-policy/1", "allow": [], "block": []}),
+            encoding="utf-8")
+        return load_policy(path), path
+
+    def test_snapshot_with_policy_diff_without_refused(self):
+        policy, path = self.policy("policy.json")
+        record = build_verdict_record(engine(), self.skills, policy=policy,
+                                      policy_path=path, now=NOW)
+        with self.assertRaises(ValueError):
+            diff_verdicts(engine(), self.skills, record, now=NOW)
+
+    def test_snapshot_without_policy_diff_with_refused(self):
+        record = build_verdict_record(engine(), self.skills, now=NOW)
+        policy, path = self.policy("policy.json")
+        with self.assertRaises(ValueError):
+            diff_verdicts(engine(), self.skills, record, policy=policy,
+                          policy_path=path, now=NOW)
+
+    def test_different_policy_file_refused(self):
+        policy_a, path_a = self.policy("policy-a.json")
+        policy_b, path_b = self.policy("policy-b.json")
+        record = build_verdict_record(engine(), self.skills, policy=policy_a,
+                                      policy_path=path_a, now=NOW)
+        with self.assertRaises(ValueError):
+            diff_verdicts(engine(), self.skills, record, policy=policy_b,
+                          policy_path=path_b, now=NOW)
+
+    def test_same_policy_still_diffs(self):
+        policy, path = self.policy("policy.json")
+        record = build_verdict_record(engine(), self.skills, policy=policy,
+                                      policy_path=path, now=NOW)
+        report = diff_verdicts(engine(), self.skills, record, policy=policy,
+                               policy_path=path, now=NOW)
+        self.assertEqual(report["exit_code"], 0)
+
+
+class RunFailureTests(unittest.TestCase):
+    """Bug 1: run failures are a clean exit 3 through the real
+    CLI — never a traceback (whose default exit 1 a CI gate would
+    misread) — and a bad audit log must not swallow the report."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="skillsentry-team-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.skills = make_skills_dir({"wordcount": BENIGN})
+        self.addCleanup(shutil.rmtree, self.skills.parent, True)
+        _policy, self.policy_path = write_policy(self.tmp, {
+            "format": "skillsentry-policy/1", "allow": ["wordcount"],
+            "block": []})
+
+    def run_cli(self, argv) -> tuple[int, str]:
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            code = cli.main(argv)
+        return code, out.getvalue()
+
+    def test_policy_path_is_a_directory_exits_3(self):
+        code, _ = self.run_cli(["team", "check", str(self.skills),
+                                "--policy", str(self.tmp)])
+        self.assertEqual(code, 3)
+
+    def test_skills_path_is_a_file_exits_3(self):
+        a_file = self.tmp / "a-file"
+        a_file.write_text("not a directory", encoding="utf-8")
+        code, _ = self.run_cli(["team", "check", str(a_file),
+                                "--policy", str(self.policy_path)])
+        self.assertEqual(code, 3)
+
+    def test_audit_log_directory_exits_3_but_report_still_prints(self):
+        code, out = self.run_cli(["team", "check", str(self.skills),
+                                  "--policy", str(self.policy_path),
+                                  "--ci", "--audit-log", str(self.tmp)])
+        self.assertEqual(code, 3)
+        self.assertIn("wordcount", out)
+
+    def test_audit_log_under_a_file_exits_3(self):
+        a_file = self.tmp / "a-file"
+        a_file.write_text("x", encoding="utf-8")
+        code, out = self.run_cli(
+            ["team", "check", str(self.skills),
+             "--policy", str(self.policy_path),
+             "--audit-log", str(a_file / "sub" / "audit.log")])
+        self.assertEqual(code, 3)
+        self.assertIn("wordcount", out)
+
+    def test_bad_audit_log_marks_the_report(self):
+        policy = load_policy(self.policy_path)
+        report = run_team_check(engine(), self.skills, policy=policy,
+                                policy_path=self.policy_path,
+                                audit_log=self.tmp, now=NOW)
+        self.assertEqual(report["exit_code"], 3)
+        self.assertIn("audit_error", report)
+        self.assertEqual(report["skills"][0]["name"], "wordcount")
+
+    def test_snapshot_out_is_a_directory_exits_3(self):
+        code, _ = self.run_cli(["team", "snapshot", str(self.skills),
+                                "--out", str(self.tmp)])
+        self.assertEqual(code, 3)
+
+    def test_snapshot_bad_audit_log_exits_3_but_snapshot_is_written(self):
+        snap = self.tmp / "verdicts.json"
+        code, _ = self.run_cli(["team", "snapshot", str(self.skills),
+                                "--out", str(snap),
+                                "--audit-log", str(self.tmp)])
+        self.assertEqual(code, 3)
+        record = load_verdict_record(snap)
+        self.assertEqual(record["skills"][0]["name"], "wordcount")
+        self.assertNotIn("audit_error", record)
+
+    def test_diff_against_a_directory_exits_3(self):
+        code, _ = self.run_cli(["team", "diff", str(self.skills),
+                                "--against", str(self.tmp)])
+        self.assertEqual(code, 3)
 
 
 class TeamCliTests(unittest.TestCase):
