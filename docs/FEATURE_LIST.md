@@ -372,6 +372,17 @@ never cleaned into something installable.
   pinned to what?" — the first question in any agent-security review.
 - **Why:** MONETIZATION team tier — the watch service's inventory
   *is* that answer, with policy history shared across the org.
+- **Local first step — built (on main, 2026-12-28):** the `team`
+  commands in `skillsentry/team.py` cover the local half of this
+  item: an org allow/block policy file (`skillsentry-policy/1`)
+  checked over a skills directory (`team check`, with a compact
+  `--ci` gate form and documented exit codes), an append-only
+  local audit log (`skillsentry-audit/1`, `--audit-log`), and
+  pinned verdict history (`team snapshot` / `team diff`,
+  `skillsentry-verdicts/1`). Scan-only — the layer never
+  remediates, pins, or edits a tree, and a policy can report a
+  BLOCK, never clear one. The hosted half (shared inventory and
+  policy history across an org) stays as designed above.
 
 ### 39. Enterprise buying pack (SSO/SAML, audit-log export, DPA, security questionnaire) — **hosted-layer**
 - **Pain:** the scalability research is explicit that $10M comes

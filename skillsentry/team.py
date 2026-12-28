@@ -1,0 +1,415 @@
+"""The team layer: policy checks, a CI gate, an audit log, and
+pinned verdict history over a directory of installed skills.
+
+This is an opt-in layer on top of the existing pipeline. It never
+remediates, never pins, and never edits a skill tree — it only
+scans (through the unchanged engine, via `pipeline.scan_skill`)
+and reports. The scanner's own behaviour is untouched: a team run
+reads exactly the verdicts `skillsentry scan` would print.
+
+Four pieces:
+
+  1. **Org allow/block lists** — a policy file
+     (`skillsentry-policy/1`, JSON) listing allowed and blocked
+     skills by name, optionally narrowed by publisher:
+
+         {
+           "format": "skillsentry-policy/1",
+           "allow": [{"name": "wordcount"},
+                     {"name": "deploy-helper", "publisher": "acme"}],
+           "block": [{"name": "ssh-stealer"}, "evil-skill"]
+         }
+
+     An entry is a name string, or an object with `name` and/or
+     `publisher`; an entry matches a skill when every field it
+     carries equals the skill's own declared identity. A block
+     match always wins over an allow match. A skill is *unlisted*
+     only when the policy has a non-empty allow list and the skill
+     matches none of it; with no allow list, every non-blocked
+     skill counts as allowed. (JSON rather than TOML so the file
+     parses with the stdlib on every supported Python.)
+
+  2. **CI gate mode** — `team check --ci` prints one compact line
+     per skill and one summary line, and the run's exit code is
+     the gate: 2 when any skill is BLOCK or on the block list,
+     1 when any skill is unlisted or CAUTION, 0 when every skill
+     is listed and PASS, 3 when the run itself failed.
+
+  3. **Audit log** — with `--audit-log FILE`, each team run
+     appends one JSON line (`skillsentry-audit/1`) recording when
+     the run happened, what was scanned, each skill's verdict and
+     policy status, the run's result, and its exit code. The log
+     is a local file only; nothing is sent anywhere.
+
+  4. **Pinned verdict history** — `team snapshot` records a skill
+     set's verdicts to a file (`skillsentry-verdicts/1`); a later
+     `team diff --against FILE` re-scans and reports, per skill,
+     verdict unchanged / changed (old -> new) / added / removed,
+     including policy-status changes when a policy is supplied.
+
+Exit codes mirror the house convention (0 PASS-level, 1 CAUTION-
+level, 2 BLOCK-level, 3 usage / engine error):
+
+  check:  2 = a blocked skill is present or any verdict is BLOCK
+          1 = an unlisted skill is present or any verdict is CAUTION
+          0 = every skill listed, every verdict PASS
+  diff:   2 = a skill changed to BLOCK or became blocked
+          1 = any other change (verdict, policy status, added, removed)
+          0 = nothing changed
+  snapshot: 0 = recorded; failures exit 3 like every other command.
+"""
+
+from __future__ import annotations
+
+import json
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .agent import inventory
+from .engine import Engine
+from .pipeline import scan_skill
+
+POLICY_FORMAT = "skillsentry-policy/1"
+AUDIT_FORMAT = "skillsentry-audit/1"
+VERDICTS_FORMAT = "skillsentry-verdicts/1"
+
+
+# ---------------------------------------------------------------- policy
+
+def load_policy(path: Path) -> dict:
+    """Load and validate a skillsentry-policy/1 file. Raises
+    ValueError with a plain message on any problem (the CLI turns
+    that into exit 3)."""
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"policy file {path} is not valid JSON: {exc}") from exc
+    if not isinstance(data, dict) or data.get("format") != POLICY_FORMAT:
+        raise ValueError(
+            f"policy file {path} must be a {POLICY_FORMAT} document "
+            f'("format": "{POLICY_FORMAT}", "allow": [...], "block": [...])')
+    policy: dict = {"format": POLICY_FORMAT, "allow": [], "block": []}
+    for key in ("allow", "block"):
+        entries = data.get(key, [])
+        if not isinstance(entries, list):
+            raise ValueError(f"policy {key!r} must be a list of entries")
+        for entry in entries:
+            policy[key].append(_normalise_entry(entry, key))
+    return policy
+
+
+def _normalise_entry(entry, key: str) -> dict:
+    if isinstance(entry, str):
+        return {"name": entry}
+    if isinstance(entry, dict):
+        out = {f: entry[f] for f in ("name", "publisher") if entry.get(f)}
+        if not out:
+            raise ValueError(
+                f"policy {key!r} entry {entry!r} names neither a skill "
+                "name nor a publisher")
+        return out
+    raise ValueError(f"policy {key!r} entry {entry!r} must be a name string "
+                     "or an object with name and/or publisher")
+
+
+def _entry_matches(entry: dict, name: str, publisher: str | None) -> bool:
+    if "name" in entry and entry["name"] != name:
+        return False
+    if "publisher" in entry and entry["publisher"] != publisher:
+        return False
+    return True
+
+
+def policy_status(policy: dict | None, name: str,
+                  publisher: str | None) -> str:
+    """blocked | unlisted | allowed. Block wins over allow; a
+    skill is unlisted only against a non-empty allow list."""
+    if policy is None:
+        return "allowed"
+    if any(_entry_matches(e, name, publisher) for e in policy["block"]):
+        return "blocked"
+    if policy["allow"] and not any(
+            _entry_matches(e, name, publisher) for e in policy["allow"]):
+        return "unlisted"
+    return "allowed"
+
+
+# ---------------------------------------------------------------- scanning
+
+def scan_set(engine: Engine, skills_dir: Path) -> list[dict]:
+    """Scan every installed skill in the directory (scan only —
+    nothing is remediated, pinned, or edited) and return one
+    record per skill, sorted by skill name for determinism."""
+    records = []
+    for root in inventory(Path(skills_dir)):
+        report = scan_skill(engine, root)
+        gate = report.get("gate") or {}
+        records.append({
+            "name": report["skill"],
+            "path": str(root),
+            "verdict": report["verdict_before"],
+            "bucket": report.get("bucket", "open"),
+            "publisher": gate.get("publisher"),
+        })
+    records.sort(key=lambda r: r["name"])
+    return records
+
+
+def _apply_policy(records: list[dict], policy: dict | None) -> list[dict]:
+    return [{**r, "policy": policy_status(policy, r["name"], r["publisher"])}
+            for r in records]
+
+
+def _summary(records: list[dict]) -> dict:
+    return {
+        "scanned": len(records),
+        "pass": sum(1 for r in records if r["verdict"] == "PASS"),
+        "caution": sum(1 for r in records if r["verdict"] == "CAUTION"),
+        "block": sum(1 for r in records if r["verdict"] == "BLOCK"),
+        "blocked": sum(1 for r in records if r["policy"] == "blocked"),
+        "unlisted": sum(1 for r in records if r["policy"] == "unlisted"),
+        "allowed": sum(1 for r in records if r["policy"] == "allowed"),
+    }
+
+
+def check_exit_code(report: dict) -> int:
+    """The CI gate: 2 = a blocked skill stands or any verdict is
+    BLOCK, 1 = an unlisted skill or a CAUTION stands, 0 = clean."""
+    s = report["summary"]
+    if s["blocked"] or s["block"]:
+        return 2
+    if s["unlisted"] or s["caution"]:
+        return 1
+    return 0
+
+
+# ---------------------------------------------------------------- runs
+
+def run_team_check(engine: Engine, skills_dir: Path,
+                   policy: dict | None = None,
+                   policy_path: Path | None = None,
+                   audit_log: Path | None = None,
+                   now: datetime | None = None) -> dict:
+    """Scan a skill set, apply the policy, optionally append the
+    audit record, and return the check report dict."""
+    now = now or datetime.now(timezone.utc)
+    skills_dir = Path(skills_dir).resolve()
+    records = _apply_policy(scan_set(engine, skills_dir), policy)
+    report: dict = {
+        "format": "skillsentry-team-check/1",
+        "skills_dir": str(skills_dir),
+        "engine": {"name": "SkillScan", "version": engine.version},
+        "recorded": now.isoformat(),
+        "policy": str(policy_path) if policy_path else None,
+        "skills": records,
+        "summary": _summary(records),
+    }
+    report["exit_code"] = check_exit_code(report)
+    if audit_log is not None:
+        append_audit(audit_log, {
+            "format": AUDIT_FORMAT,
+            "recorded": now.isoformat(),
+            "command": "check",
+            "skills_dir": str(skills_dir),
+            "engine": report["engine"],
+            "policy": report["policy"],
+            "skills": [{"name": r["name"], "verdict": r["verdict"],
+                        "policy": r["policy"]} for r in records],
+            "summary": report["summary"],
+            "exit_code": report["exit_code"],
+        })
+    return report
+
+
+def build_verdict_record(engine: Engine, skills_dir: Path,
+                         policy: dict | None = None,
+                         policy_path: Path | None = None,
+                         audit_log: Path | None = None,
+                         now: datetime | None = None) -> dict:
+    """Scan a skill set and return the skillsentry-verdicts/1
+    record for it (the caller writes it to the snapshot file)."""
+    now = now or datetime.now(timezone.utc)
+    skills_dir = Path(skills_dir).resolve()
+    records = _apply_policy(scan_set(engine, skills_dir), policy)
+    record: dict = {
+        "format": VERDICTS_FORMAT,
+        "recorded": now.isoformat(),
+        "skills_dir": str(skills_dir),
+        "engine": {"name": "SkillScan", "version": engine.version},
+        "policy": str(policy_path) if policy_path else None,
+        "skills": [{"name": r["name"], "verdict": r["verdict"],
+                    "policy": r["policy"]} for r in records],
+    }
+    if audit_log is not None:
+        append_audit(audit_log, {
+            "format": AUDIT_FORMAT,
+            "recorded": now.isoformat(),
+            "command": "snapshot",
+            "skills_dir": str(skills_dir),
+            "engine": record["engine"],
+            "policy": record["policy"],
+            "skills": record["skills"],
+            "summary": _summary(records),
+            "exit_code": 0,
+        })
+    return record
+
+
+def load_verdict_record(path: Path) -> dict:
+    try:
+        data = json.loads(Path(path).read_text(encoding="utf-8"))
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"verdict record {path} is not valid JSON: {exc}") from exc
+    if not isinstance(data, dict) or data.get("format") != VERDICTS_FORMAT:
+        raise ValueError(f"verdict record {path} must be a {VERDICTS_FORMAT} document")
+    return data
+
+
+def diff_verdicts(engine: Engine, skills_dir: Path, baseline: dict,
+                  policy: dict | None = None,
+                  policy_path: Path | None = None,
+                  audit_log: Path | None = None,
+                  now: datetime | None = None) -> dict:
+    """Re-scan the skill set and diff the fresh verdicts against a
+    recorded snapshot, per skill: unchanged / changed / added /
+    removed. A verdict change and a policy-status change are both
+    reported; the exit code follows `diff_exit_code`."""
+    now = now or datetime.now(timezone.utc)
+    skills_dir = Path(skills_dir).resolve()
+    current = build_verdict_record(engine, skills_dir, policy=policy,
+                                   policy_path=policy_path, now=now)
+    before = {s["name"]: s for s in baseline.get("skills", [])}
+    after = {s["name"]: s for s in current["skills"]}
+    changes = []
+    for name in sorted(set(before) | set(after)):
+        if name not in before:
+            changes.append({"name": name, "change": "added",
+                            "verdict": after[name]["verdict"],
+                            "policy": after[name]["policy"]})
+        elif name not in after:
+            changes.append({"name": name, "change": "removed",
+                            "verdict": before[name]["verdict"],
+                            "policy": before[name]["policy"]})
+        else:
+            b, a = before[name], after[name]
+            if b["verdict"] == a["verdict"] and b["policy"] == a["policy"]:
+                changes.append({"name": name, "change": "unchanged",
+                                "verdict": a["verdict"], "policy": a["policy"]})
+            else:
+                changes.append({"name": name, "change": "changed",
+                                "verdict_before": b["verdict"],
+                                "verdict_after": a["verdict"],
+                                "policy_before": b["policy"],
+                                "policy_after": a["policy"]})
+    report: dict = {
+        "format": "skillsentry-team-diff/1",
+        "skills_dir": str(skills_dir),
+        "engine": current["engine"],
+        "recorded": now.isoformat(),
+        "baseline_recorded": baseline.get("recorded"),
+        "policy": current["policy"],
+        "changes": changes,
+        "summary": {
+            "compared": len(changes),
+            "unchanged": sum(1 for c in changes if c["change"] == "unchanged"),
+            "changed": sum(1 for c in changes if c["change"] == "changed"),
+            "added": sum(1 for c in changes if c["change"] == "added"),
+            "removed": sum(1 for c in changes if c["change"] == "removed"),
+        },
+    }
+    report["exit_code"] = diff_exit_code(report)
+    if audit_log is not None:
+        append_audit(audit_log, {
+            "format": AUDIT_FORMAT,
+            "recorded": now.isoformat(),
+            "command": "diff",
+            "skills_dir": str(skills_dir),
+            "engine": report["engine"],
+            "policy": report["policy"],
+            "changes": changes,
+            "summary": report["summary"],
+            "exit_code": report["exit_code"],
+        })
+    return report
+
+
+def diff_exit_code(report: dict) -> int:
+    """2 = a skill changed to BLOCK or became blocked, 1 = any
+    other change, 0 = nothing changed."""
+    code = 0
+    for c in report["changes"]:
+        if c["change"] == "unchanged":
+            continue
+        code = max(code, 1)
+        if c.get("verdict_after") == "BLOCK" or c.get("policy_after") == "blocked":
+            return 2
+        if c["change"] == "added" and (c.get("verdict") == "BLOCK"
+                                       or c.get("policy") == "blocked"):
+            return 2
+    return code
+
+
+# ---------------------------------------------------------------- audit log
+
+def append_audit(path: Path, record: dict) -> None:
+    """Append one skillsentry-audit/1 record as a single JSON line.
+    The log is append-only from this layer: records are never
+    rewritten or removed."""
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as fh:
+        fh.write(json.dumps(record, sort_keys=True) + "\n")
+
+
+# ---------------------------------------------------------------- rendering
+
+def render_team_text(report: dict) -> str:
+    lines: list[str] = []
+    lines.append(f"SkillSentry team check — {report['skills_dir']}")
+    lines.append(f"Engine: {report['engine']['name']} {report['engine']['version']} (unchanged)")
+    lines.append(f"Policy: {report['policy'] or 'none'}")
+    for r in report["skills"]:
+        lines.append(f"  {r['name']}: verdict {r['verdict']} "
+                     f"(bucket {r['bucket']}), policy {r['policy']}")
+    s = report["summary"]
+    lines.append(f"Summary: {s['scanned']} scanned — {s['pass']} PASS, "
+                 f"{s['caution']} CAUTION, {s['block']} BLOCK; "
+                 f"{s['allowed']} allowed, {s['unlisted']} unlisted, "
+                 f"{s['blocked']} blocked")
+    lines.append("A PASS means no known-bad patterns were found in what was "
+                 "scanned — not that a skill is safe.")
+    return "\n".join(lines)
+
+
+def render_team_ci(report: dict) -> str:
+    """Compact CI form: one line per skill, one summary line."""
+    lines = [f"{r['name']}: {r['verdict']} policy={r['policy']}"
+             for r in report["skills"]]
+    s = report["summary"]
+    lines.append(f"team-check: {s['scanned']} scanned, {s['block']} BLOCK, "
+                 f"{s['blocked']} blocked, {s['unlisted']} unlisted, "
+                 f"{s['caution']} CAUTION, {s['pass']} PASS — "
+                 f"exit {report['exit_code']}")
+    return "\n".join(lines)
+
+
+def render_diff_text(report: dict) -> str:
+    lines: list[str] = []
+    lines.append(f"SkillSentry team diff — {report['skills_dir']}")
+    lines.append(f"Engine: {report['engine']['name']} {report['engine']['version']} (unchanged)")
+    lines.append(f"Baseline recorded: {report['baseline_recorded']}")
+    for c in report["changes"]:
+        if c["change"] == "unchanged":
+            lines.append(f"  {c['name']}: unchanged ({c['verdict']}, policy {c['policy']})")
+        elif c["change"] == "added":
+            lines.append(f"  {c['name']}: ADDED ({c['verdict']}, policy {c['policy']})")
+        elif c["change"] == "removed":
+            lines.append(f"  {c['name']}: REMOVED (was {c['verdict']}, policy {c['policy']})")
+        else:
+            lines.append(f"  {c['name']}: CHANGED verdict {c['verdict_before']} -> "
+                         f"{c['verdict_after']}, policy {c['policy_before']} -> "
+                         f"{c['policy_after']}")
+    s = report["summary"]
+    lines.append(f"Summary: {s['compared']} compared — {s['unchanged']} unchanged, "
+                 f"{s['changed']} changed, {s['added']} added, {s['removed']} removed")
+    return "\n".join(lines)

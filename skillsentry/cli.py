@@ -10,6 +10,9 @@
   skillsentry revoke <attestation-id> --by NAME --reason TEXT [--store DIR]
   skillsentry verify-badge <attestation-file> [--skill PATH] [--store DIR]
   skillsentry mcp                               (MCP server on stdio; also: skillsentry-mcp)
+  skillsentry team check <skills-dir> --policy FILE [--ci] [--audit-log FILE]
+  skillsentry team snapshot <skills-dir> --out FILE [--policy FILE] [--audit-log FILE]
+  skillsentry team diff <skills-dir> --against FILE [--policy FILE] [--audit-log FILE]
 
 Exit codes follow the engine: 0 PASS, 1 CAUTION, 2 BLOCK, 3 usage /
 engine error. The original tree is never edited; remediation writes
@@ -32,6 +35,9 @@ from .lockfile import build_lock, default_store
 from .pipeline import remediate_skill, scan_skill
 from .remediate import Evidence
 from .report import render_json, render_text
+from .team import (build_verdict_record, diff_verdicts, load_policy,
+                   load_verdict_record, render_diff_text, render_team_ci,
+                   render_team_text, run_team_check)
 from .watch import watch as run_watch
 
 _VERDICT_EXIT = {"PASS": 0, "CAUTION": 1, "BLOCK": 2}
@@ -111,6 +117,37 @@ def main(argv: list[str] | None = None) -> int:
     p_verify.add_argument("--skill")
     p_verify.add_argument("--store")
 
+    p_team = sub.add_parser(
+        "team", help="team layer (opt-in, local): policy check / CI gate, "
+                     "audit log, pinned verdict history over a skills directory")
+    team_sub = p_team.add_subparsers(dest="team_command", required=True)
+
+    p_tcheck = team_sub.add_parser(
+        "check", help="scan a skills directory against an org allow/block "
+                      "policy; --ci prints the compact gate form")
+    p_tcheck.add_argument("path", help="directory whose subdirectories are installed skills")
+    p_tcheck.add_argument("--policy", required=True, help="skillsentry-policy/1 JSON file")
+    p_tcheck.add_argument("--ci", action="store_true",
+                          help="compact one-line-per-skill output for CI logs")
+    p_tcheck.add_argument("--audit-log", help="append a skillsentry-audit/1 record to this file")
+    p_tcheck.add_argument("--format", choices=("text", "json"), default="text")
+
+    p_tsnap = team_sub.add_parser(
+        "snapshot", help="record the skill set's verdicts to a file "
+                         "(skillsentry-verdicts/1) for later diffing")
+    p_tsnap.add_argument("path", help="directory whose subdirectories are installed skills")
+    p_tsnap.add_argument("--out", required=True, help="verdict record file to write")
+    p_tsnap.add_argument("--policy", help="skillsentry-policy/1 JSON file (optional)")
+    p_tsnap.add_argument("--audit-log", help="append a skillsentry-audit/1 record to this file")
+
+    p_tdiff = team_sub.add_parser(
+        "diff", help="re-scan and diff verdicts against a recorded snapshot")
+    p_tdiff.add_argument("path", help="directory whose subdirectories are installed skills")
+    p_tdiff.add_argument("--against", required=True, help="snapshot file from `team snapshot`")
+    p_tdiff.add_argument("--policy", help="skillsentry-policy/1 JSON file (optional)")
+    p_tdiff.add_argument("--audit-log", help="append a skillsentry-audit/1 record to this file")
+    p_tdiff.add_argument("--format", choices=("text", "json"), default="text")
+
     args = parser.parse_args(argv)
     store = Path(args.store) if getattr(args, "store", None) else default_store()
 
@@ -136,6 +173,35 @@ def main(argv: list[str] | None = None) -> int:
             return 0 if result["valid"] else 2
 
         engine = locate_engine()
+        if args.command == "team":
+            policy = load_policy(Path(args.policy)) if getattr(args, "policy", None) else None
+            policy_path = Path(args.policy) if getattr(args, "policy", None) else None
+            audit_log = Path(args.audit_log) if getattr(args, "audit_log", None) else None
+            if args.team_command == "check":
+                report = run_team_check(engine, Path(args.path), policy=policy,
+                                        policy_path=policy_path, audit_log=audit_log)
+                if args.format == "json":
+                    print(render_json(report))
+                elif args.ci:
+                    print(render_team_ci(report))
+                else:
+                    print(render_team_text(report))
+                return report["exit_code"]
+            if args.team_command == "snapshot":
+                record = build_verdict_record(engine, Path(args.path), policy=policy,
+                                              policy_path=policy_path, audit_log=audit_log)
+                out = Path(args.out)
+                out.parent.mkdir(parents=True, exist_ok=True)
+                out.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
+                print(f"Recorded {len(record['skills'])} verdict(s) to {out}")
+                return 0
+            if args.team_command == "diff":
+                baseline = load_verdict_record(Path(args.against))
+                report = diff_verdicts(engine, Path(args.path), baseline, policy=policy,
+                                       policy_path=policy_path, audit_log=audit_log)
+                print(render_json(report) if args.format == "json"
+                      else render_diff_text(report))
+                return report["exit_code"]
         if args.command == "scan":
             report = scan_skill(engine, Path(args.path))
             _emit(report, args.format)

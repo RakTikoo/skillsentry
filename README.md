@@ -14,7 +14,11 @@ layer is designed only and stays off for now; it is planned for
 a later phase. The local guard/watch agent layer (`guard` + polling
 `watch`, below) and the MCP server front door (`skillsentry mcp`,
 below) are built locally (2026-12-19) and not yet in a published
-release.**
+release.** The team layer (`team check` / `team snapshot` /
+`team diff`, below) is on `main` and not yet in a
+published release; it is designed as the layer a team or company
+would run over its installed skills, and stays off by default —
+nothing in it runs unless it is invoked.
 
 **Install:** `pip install skillsentry-agent` — plus the engine:
 SkillSentry runs on SkillScan 0.10.8 exactly (clone
@@ -55,14 +59,16 @@ what was checked, by which scanner version, and what was NOT covered.
 
 ## Measured results (our own numbers, nothing else)
 
-- Test suite: **68 tests, all passing** — per-class fix + abstain
+- Test suite: **82 tests, all passing** — per-class fix + abstain
   cases, proof-loop must-never-clear traps, pipeline routing
   (including combination quarantine), lock/watch/badge, the
   guard agent (full cycle, no-change second cycle, quarantine
-  immutability, overdue-pin re-verification, watch loop), and the
+  immutability, overdue-pin re-verification, watch loop), the
   MCP front door (protocol handshake and tool set, verbatim
   verdicts through the server, quarantine refusal, original-tree
-  immutability, stdio session end to end).
+  immutability, stdio session end to end), and the team layer
+  (policy matching, blocked/unlisted gate exits, audit-log
+  appends, snapshot → diff round trips).
 - Benchmark (153 generated cases; `benchmarks/RESULTS.md`):
   patch precision 100% (120/120 patched outcomes, construction-
   checked), remediation recall 100% (120/120), must-abstain 100%
@@ -95,6 +101,9 @@ skillsentry badge <lock-file> [--store DIR]   # local prototype only
 skillsentry revoke <attestation-id> --by NAME --reason TEXT
 skillsentry verify-badge <attestation-file> [--skill DIR]
 skillsentry mcp                               # MCP server on stdio (or: skillsentry-mcp)
+skillsentry team check <skills-dir> --policy FILE [--ci] [--audit-log FILE]
+skillsentry team snapshot <skills-dir> --out FILE [--policy FILE] [--audit-log FILE]
+skillsentry team diff <skills-dir> --against FILE [--policy FILE] [--audit-log FILE]
 ```
 
 ## Use it as an MCP server
@@ -174,6 +183,60 @@ only, no network calls in the core path. Facts SkillSentry cannot
 know offline (a publisher's hash, the current patched version of a
 package) come from an operator-supplied evidence file; no evidence,
 no patch — the class abstains and says what it needs.
+
+## The team layer (opt-in, local)
+
+The `team` commands run over a directory of installed skills the
+way `guard` does, but they never remediate, pin, or edit anything
+— they scan with the unchanged engine and report. The layer is
+designed for a team that wants one shared answer to "which skills
+may we run, and did anything change?"; it is on `main`, is
+not yet in a published release, and nothing in it runs unless
+invoked.
+
+**Org allow/block lists.** A policy file (`skillsentry-policy/1`,
+JSON) lists allowed and blocked skills by name, optionally
+narrowed by publisher:
+
+```json
+{
+  "format": "skillsentry-policy/1",
+  "allow": [{"name": "wordcount"},
+            {"name": "deploy-helper", "publisher": "acme"}],
+  "block": [{"name": "ssh-stealer"}, "evil-skill"]
+}
+```
+
+An entry matches a skill when every field it carries equals the
+skill's own declared identity; a block match always wins. A skill
+is *unlisted* only when the policy has a non-empty allow list and
+the skill matches none of it. `team check` scans the set, applies
+the policy, and reports each skill's verdict and policy status.
+Its exit code is the gate: **2** when a blocked skill is present
+or any verdict is BLOCK, **1** when an unlisted skill is present
+or any verdict is CAUTION, **0** when every skill is listed and
+PASS, **3** when the run itself fails. `--ci` prints the compact
+form for CI logs — one line per skill and one summary line — with
+the same exit codes, so a CI run fails exactly when the gate
+says 2 (and warns at 1).
+
+**Audit log.** With `--audit-log FILE`, each team run appends
+one JSON line (`skillsentry-audit/1`) recording when the run
+happened, what was scanned, each skill's verdict and policy
+status, the run's summary, and its exit code. The log is a local
+file, append-only from this layer, and nothing is sent anywhere.
+
+**Pinned verdict history.** `team snapshot --out FILE` records
+the set's verdicts (`skillsentry-verdicts/1`). A later
+`team diff --against FILE` re-scans and reports per skill:
+unchanged, verdict changed (old → new), policy status changed,
+added, or removed. Diff exits **2** when a skill changed to
+BLOCK or became blocked, **1** when anything else changed,
+**0** when nothing changed.
+
+The hard rules below apply unchanged through this layer: the
+policy can report a BLOCK, never clear one; an unlisted or
+blocked listing is a report for a human, not an automatic removal.
 
 ## Hard rules
 
