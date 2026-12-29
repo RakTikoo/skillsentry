@@ -1,0 +1,162 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="icon" type="image/png" href="icon.png">
+<title>Verdict record — SkillSentry's dated, append-only measurement record — SkillSentry by RakTikoo</title>
+<meta name="description" content="SkillSentry's standing verdict record: dated entries for each measured run and adversarial check, with the versions in force, what was measured, the result — failures included — and a link to the evidence, so anyone can re-check every figure.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>Verdict record: every measured run, dated, in the open</h1>
+
+<p>This is SkillSentry's standing record. Each entry states the
+date, the SkillSentry version and the pinned SkillScan engine
+version in force, what was measured, and the result — including
+the failures. The record is append-only: entries are never edited
+after the fact, and a correction is made by adding a new entry
+that says what changed. Every figure traces to an artefact named
+in its entry (a results file, a benchmark record, or a commit), so
+anyone can re-check it. The headline measurement itself is on the
+<a href="proof.html">proof page</a>, with the commands to re-run
+it.</p>
+
+<h2>How to read an entry</h2>
+
+<p>Each entry carries: the <strong>date</strong>; the
+<strong>versions</strong> (SkillSentry, and the pinned SkillScan
+engine it ran on); <strong>what was measured</strong> and how;
+the <strong>result</strong>, stated plainly; and the
+<strong>evidence</strong> — where the underlying record lives.
+A result that was not measured is recorded as not measured, never
+estimated. This page reports SkillSentry's own numbers only; no
+other tool is named or compared.</p>
+
+<h2>2026-12-25 — Proof run: scan, remediate, independent re-scan</h2>
+
+<p><strong>Versions:</strong> SkillSentry 0.2.2, pinned SkillScan
+engine 0.10.4 (the versions this run actually used; the pins are
+what make the run reproducible). <strong>What was measured:</strong>
+ten hand-authored sample skills in the repository's
+<code>proof/</code> folder — one planted risk per remediation
+class, two benign skills, and two quarantine-only shapes. The
+runner drives the real CLI: <code>scan</code>, then
+<code>remediate</code>, then a second, independent
+<code>scan</code> of the remediated copy. Nothing in the samples
+is executed; they are read as text only.</p>
+
+<table>
+  <tr><th>Set</th><th>Samples</th><th>Result</th></tr>
+  <tr><td>Planted risk, one per remediation class</td><td>6</td><td>6 of 6 detected, 6 of 6 remediated and re-proven; independent re-scan of the fixed copies: 4 PASS, 2 CAUTION (below)</td></tr>
+  <tr><td>Benign</td><td>2</td><td>2 of 2 unchanged — remediated copies byte-identical to the originals</td></tr>
+  <tr><td>Quarantine-only shapes</td><td>2</td><td>2 of 2 quarantined — nothing patched, no copy written</td></tr>
+  <tr><td>Original sample trees</td><td>10</td><td>10 of 10 byte-identical after the run — remediation only ever writes the copy</td></tr>
+</table>
+
+<table>
+  <tr><th>Class</th><th>Scan</th><th>After remediation + re-scan</th></tr>
+  <tr><td>PIN_FETCH</td><td>CAUTION</td><td>PASS</td></tr>
+  <tr><td>SECRET_TO_ENV</td><td>CAUTION</td><td>CAUTION — the literal secret is removed; the scanner flags the new environment read itself, and the report states the committed value is still leaked and must be rotated by a human (rotation: UNVERIFIED)</td></tr>
+  <tr><td>SCOPE_MCP</td><td>BLOCK</td><td>CAUTION — the BLOCK is gone; a flag-only note on the skill's own runner code remains, as it did before remediation</td></tr>
+  <tr><td>NARROW_PATHS</td><td>CAUTION</td><td>PASS</td></tr>
+  <tr><td>DECONCEAL</td><td>CAUTION</td><td>PASS</td></tr>
+  <tr><td>PIN_DEPS</td><td>CAUTION</td><td>PASS</td></tr>
+</table>
+
+<p>The test suite at the time of this run held 68 tests. The
+samples are ours, one planted shape per class: this measures that
+the documented behaviour happens on these samples. It is not a
+detection rate over real-world skills, and no real-world rate was
+measured in this entry.</p>
+
+<p><strong>Evidence:</strong>
+<a href="https://github.com/RakTikoo/skillsentry/blob/main/docs/BENCHMARK_RECORD.md">docs/BENCHMARK_RECORD.md</a>
+(the full per-sample record and counting rules),
+<code>proof/results.json</code> in the repository (the
+machine-readable run output), and the
+<a href="proof.html">proof page</a> (method, re-run commands, and
+limits).</p>
+
+<h2>2026-12-28 — Team layer: adversarial bug check, six bugs found and fixed</h2>
+
+<p><strong>Versions:</strong> SkillSentry 0.2.4 on
+<code>main</code> (the team layer is on <code>main</code> and not
+yet in a published release), pinned SkillScan engine 0.10.8.
+<strong>What was measured:</strong> the new opt-in team layer
+(<code>team check</code> / <code>team snapshot</code> /
+<code>team diff</code> — policy gate, verdict snapshots, and
+diffs for a set of installed skills) was checked adversarially:
+30+ malformed policy files, 17 real CLI runs against failure
+shapes (a directory passed where a file belongs, unusable
+audit-log and snapshot paths), and diff probes covering duplicate
+skill names, malformed snapshots, and snapshots taken under a
+different policy.</p>
+
+<p><strong>Result:</strong> the check found <strong>6 bugs</strong>,
+stated plainly:</p>
+
+<ol>
+  <li>Run failures (for example, a directory passed as the policy
+  file) crashed with a traceback and process exit 1, instead of the
+  documented clean error and exit 3 — a CI gate could read a run
+  that never happened as a caution result.</li>
+  <li><code>team diff</code> silently collapsed two skills that
+  declare the same name, so a removed skill — or a BLOCK record in
+  a duplicate baseline — could be invisible to the diff.</li>
+  <li>Malformed snapshot entries (missing fields, wrong shapes)
+  crashed <code>team diff</code> instead of producing a clean
+  error; a snapshot with no skills list at all was silently treated
+  as empty.</li>
+  <li>A policy entry whose publisher was empty, null, or
+  misspelled silently widened to a rule matching every publisher,
+  with no warning.</li>
+  <li>Non-string policy values (a number where a name belongs)
+  were accepted and could never match, instead of the policy being
+  rejected as malformed.</li>
+  <li><code>team diff</code> compared policy outcomes across
+  snapshots taken under different policies without noticing,
+  producing change reports — up to the most severe exit code —
+  driven purely by the policy mismatch.</li>
+</ol>
+
+<p>All six bugs were fixed the same day, each with regression
+tests covering the shape that exposed it. The test suite grew
+from 82 tests (the count when the team layer landed and when the
+check ran) to <strong>118 tests</strong>, all passing, and the
+check's probes were re-run against the fixed code. Behaviours the
+check probed and found correct — the exit-code table for ordinary
+runs, block-beats-allow policy matching, empty-snapshot diffs, the
+audit log's happy path — are part of the same record.</p>
+
+<p><strong>Evidence:</strong> the team layer as checked is commit
+<a href="https://github.com/RakTikoo/skillsentry/commit/74126d8481d68f0f35e69979aa56066a78c7dbdc">74126d8</a>
+("Add opt-in team layer"); the fixes and their regression tests
+are commit
+<a href="https://github.com/RakTikoo/skillsentry/commit/1a1330da25498c100c2c5b21f69f1858fda16a5d">1a1330d</a>
+("Fix six team-layer bugs found by adversarial bug check"), and
+the tests themselves are in <code>tests/test_team.py</code>.</p>
+
+<footer>
+SkillSentry by RakTikoo —
+<a href="https://github.com/RakTikoo/skillsentry">github.com/RakTikoo/skillsentry</a>.
+Headline measurement:
+<a href="proof.html">the proof page</a>. Current versions on
+<code>main</code>: SkillSentry 0.2.4, pinned SkillScan engine
+0.10.8, test suite 118 tests.
+</footer>
+
+</body>
+</html>

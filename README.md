@@ -8,6 +8,8 @@ A scanner flags one of your AI-agent skills as risky — then the work starts. S
 
 **Measured results, method, and limits:** https://raktikoo.github.io/skillsentry/proof.html
 
+**Standing verdict record (dated, append-only; failures included):** https://raktikoo.github.io/skillsentry/verdict-record.html
+
 **Status: phase 1 built and benchmarked (2026-12-19). Public MIT
 repo and PyPI package (`skillsentry-agent`); the hosted watch/badge
 layer is designed only and stays off for now; it is planned for
