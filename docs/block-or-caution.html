@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>What to do when a skill scan says BLOCK or CAUTION — SkillSentry by RakTikoo</title>
+<meta name="description" content="What BLOCK and CAUTION verdicts mean, and the flow SkillSentry follows: scan, remediate the mechanical problems in a copy, then re-scan the copy with the unchanged scanner to prove the fix.">
+<style>
+  body { font-family: -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; line-height: 1.55; color: #1a1a1a; max-width: 44rem; margin: 2rem auto; padding: 0 1rem; }
+  h1 { font-size: 1.7rem; line-height: 1.25; }
+  h2 { font-size: 1.2rem; margin-top: 2rem; }
+  code { background: #f0f0f0; padding: 0.1em 0.3em; border-radius: 3px; font-size: 0.92em; }
+  pre { background: #f6f6f6; padding: 0.8rem 1rem; border-radius: 6px; overflow-x: auto; }
+  pre code { background: none; padding: 0; }
+  table { border-collapse: collapse; margin: 1rem 0; }
+  th, td { border: 1px solid #ccc; padding: 0.35rem 0.7rem; text-align: left; }
+  footer { margin-top: 3rem; padding-top: 1rem; border-top: 1px solid #ddd; font-size: 0.9rem; color: #555; }
+  a { color: #0b5cad; }
+</style>
+</head>
+<body>
+
+<h1>What to do when a skill scan says BLOCK or CAUTION</h1>
+
+<p>A scan verdict is the start of the work, not the end of it.
+<strong>BLOCK</strong> means a finding serious enough that the
+skill should not be installed as it stands. <strong>CAUTION</strong>
+means a finding worth reading: the shape is risky but can be
+legitimate. Either way, the next step is to look at the named
+finding — the rule and the file it fired in — and decide whether
+the skill actually needs the thing the rule objected to. Some
+findings are mechanical problems with a mechanical fix; some are
+the skill's whole point, and no fix will make them acceptable.</p>
+
+<h2>The flow: scan, remediate, re-scan</h2>
+
+<p>SkillSentry handles the mechanical cases in three steps:</p>
+
+<ol>
+  <li><strong>Scan.</strong> The skill folder is checked with the
+  SkillScan engine, read as text only; nothing is executed.</li>
+  <li><strong>Remediate.</strong> For the problem classes with a
+  mechanical fix, SkillSentry writes a corrected <em>copy</em> of
+  the skill. The original is never modified. Shapes that must not
+  be patched — a credential stealer is the recorded example — are
+  quarantined instead: nothing is patched and no copy is
+  written.</li>
+  <li><strong>Re-scan.</strong> The copy is scanned again with the
+  unchanged scanner, independently of the first scan. The fix
+  counts only if the second scan shows it. A patch is never taken
+  on the tool's own word.</li>
+</ol>
+
+<h2>What the measured run showed</h2>
+
+<p>On the recorded proof run (SkillSentry 0.2.2, 2026-12-25; ten
+hand-authored samples — one planted risk per remediation class,
+two benign skills, two quarantine-only shapes): all 6 planted risks
+were detected, remediated, and re-proven; the independent re-scan
+of the fixed copies gave 4 PASS and 2 CAUTION. The benign copies
+came out byte-identical to their originals, both quarantine shapes
+were refused, and all 10 original sample trees were byte-identical
+after the run.</p>
+
+<p>The two CAUTION re-scans are stated plainly, not explained away.
+One class replaces a hardcoded token with an environment read, and
+the scanner flags environment access itself — the note is that
+class's declared consequence; the report also states the committed
+value is still leaked and must be rotated by a human, and that
+rotation is recorded as unverified. In the other, the BLOCK is
+gone after the tool's scope was narrowed, and a flag-only note on
+the skill's own runner code remains, as it did before remediation.
+The full record, entry by entry, is on the
+<a href="verdict-record.html">verdict record page</a>, and the
+measurement itself is on the <a href="proof.html">proof page</a>.</p>
+
+<h2>If you are holding a BLOCK or CAUTION now</h2>
+
+<ul>
+  <li>Read the finding, not just the verdict: which rule, which
+  file, which line.</li>
+  <li>If the flagged behaviour is the skill's purpose, the verdict
+  is the answer — do not install it.</li>
+  <li>If it is a mechanical problem (an unpinned install, a path
+  anchored to the home folder, a concealed character), a
+  remediated copy plus an independent re-scan is the check that
+  the fix is real.</li>
+  <li>If a secret was in the file, removing it from the copy is
+  not enough: the value is still in the original and in any
+  history it was committed to. Rotate it.</li>
+</ul>
+
+<footer>
+  <p><a href="https://github.com/RakTikoo/skillsentry">SkillSentry by RakTikoo</a> — free and open source (MIT)</p>
+</footer>
+
+</body>
+</html>
