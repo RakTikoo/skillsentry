@@ -33,12 +33,19 @@ Four pieces:
      load error — a policy entry never silently widens (an empty
      or misspelled `publisher` must not turn a per-publisher rule
      into a name-wide one) and never silently matches nothing.
+     The document itself is validated the same way: an unknown
+     top-level field, or a key repeated within one JSON object,
+     is a load error, and exact duplicate entries are collapsed.
+     A UTF-8 BOM (added by some Windows editors) is accepted.
 
   2. **CI gate mode** — `team check --ci` prints one compact line
      per skill and one summary line, and the run's exit code is
      the gate: 2 when any skill is BLOCK or on the block list,
      1 when any skill is unlisted or CAUTION, 0 when every skill
-     is listed and PASS, 3 when the run itself failed.
+     is listed and PASS, 3 when the run itself failed. A check
+     over a directory holding no skills is a failed run (exit 3),
+     never a green gate: a CI job pointed at the wrong directory
+     must not pass having scanned nothing.
 
   3. **Audit log** — with `--audit-log FILE`, each team run
      appends one JSON line (`skillsentry-audit/1`) recording when
@@ -99,29 +106,72 @@ VERDICTS_FORMAT = "skillsentry-verdicts/1"
 
 # ---------------------------------------------------------------- policy
 
+def _object_without_duplicate_keys(pairs: list) -> dict:
+    """object_pairs_hook for json.loads: a key repeated within
+    one JSON object is an error, not a silent last-one-wins."""
+    obj: dict = {}
+    for key, value in pairs:
+        if key in obj:
+            raise ValueError(f"duplicate key {key!r} in one JSON object")
+        obj[key] = value
+    return obj
+
+
+def _read_json_document(path: Path, label: str):
+    """Read and parse a JSON document file (a policy or a verdict
+    record). A UTF-8 BOM is accepted (some Windows editors add
+    one); bytes that are not valid UTF-8 are a plain error, not a
+    raw codec message. Every failure is a ValueError with a plain
+    message (the CLI turns that into exit 3)."""
+    try:
+        raw = Path(path).read_bytes()
+    except OSError as exc:
+        raise ValueError(f"{label} {path} could not be read: {exc}") from exc
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ValueError(
+            f"{label} {path} is not valid UTF-8 text: {exc}") from exc
+    try:
+        return json.loads(text,
+                          object_pairs_hook=_object_without_duplicate_keys)
+    except json.JSONDecodeError as exc:
+        raise ValueError(f"{label} {path} is not valid JSON: {exc}") from exc
+    except ValueError as exc:
+        raise ValueError(f"{label} {path} is not valid JSON: {exc}") from exc
+
+
+_POLICY_FIELDS = ("format", "allow", "block")
+
+
 def load_policy(path: Path) -> dict:
     """Load and validate a skillsentry-policy/1 file. Raises
     ValueError with a plain message on any problem (the CLI turns
     that into exit 3)."""
-    try:
-        raw = Path(path).read_text(encoding="utf-8")
-    except OSError as exc:
-        raise ValueError(f"policy file {path} could not be read: {exc}") from exc
-    try:
-        data = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"policy file {path} is not valid JSON: {exc}") from exc
+    data = _read_json_document(path, "policy file")
     if not isinstance(data, dict) or data.get("format") != POLICY_FORMAT:
         raise ValueError(
             f"policy file {path} must be a {POLICY_FORMAT} document "
             f'("format": "{POLICY_FORMAT}", "allow": [...], "block": [...])')
+    unknown = sorted(set(data) - set(_POLICY_FIELDS))
+    if unknown:
+        raise ValueError(
+            f"policy file {path} has unknown field(s) "
+            f"{', '.join(unknown)} — a policy may carry only 'format', "
+            "'allow' and 'block' (a misspelled field would silently "
+            "change the policy)")
     policy: dict = {"format": POLICY_FORMAT, "allow": [], "block": []}
     for key in ("allow", "block"):
         entries = data.get(key, [])
         if not isinstance(entries, list):
             raise ValueError(f"policy {key!r} must be a list of entries")
+        seen: set[str] = set()
         for entry in entries:
-            policy[key].append(_normalise_entry(entry, key))
+            normalised = _normalise_entry(entry, key)
+            marker = json.dumps(normalised, sort_keys=True)
+            if marker not in seen:
+                seen.add(marker)
+                policy[key].append(normalised)
     return policy
 
 
@@ -240,7 +290,15 @@ def run_team_check(engine: Engine, skills_dir: Path,
     audit record, and return the check report dict."""
     now = now or datetime.now(timezone.utc)
     skills_dir = Path(skills_dir).resolve()
-    records = _apply_policy(scan_set(engine, skills_dir), policy)
+    scanned = scan_set(engine, skills_dir)
+    if not scanned:
+        # A gate that scanned nothing must not report green: a CI
+        # job pointed at the wrong (existing, empty) directory
+        # would otherwise pass without checking a single skill.
+        raise ValueError(
+            f"no skills found in {skills_dir} — a check that scans "
+            "nothing has not run; check the directory path")
+    records = _apply_policy(scanned, policy)
     report: dict = {
         "format": "skillsentry-team-check/1",
         "skills_dir": str(skills_dir),
@@ -357,14 +415,7 @@ def load_verdict_record(path: Path) -> dict:
     """Load and validate a skillsentry-verdicts/1 snapshot (see
     `_validate_verdict_entries`). Raises ValueError with a plain
     message on any problem (the CLI turns that into exit 3)."""
-    try:
-        raw = Path(path).read_text(encoding="utf-8")
-    except OSError as exc:
-        raise ValueError(f"verdict record {path} could not be read: {exc}") from exc
-    try:
-        data = json.loads(raw)
-    except json.JSONDecodeError as exc:
-        raise ValueError(f"verdict record {path} is not valid JSON: {exc}") from exc
+    data = _read_json_document(path, "verdict record")
     if not isinstance(data, dict) or data.get("format") != VERDICTS_FORMAT:
         raise ValueError(f"verdict record {path} must be a {VERDICTS_FORMAT} document")
     _validate_verdict_entries(data, f"verdict record {path}")

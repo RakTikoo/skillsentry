@@ -9,7 +9,11 @@ The validation / run-failure classes are regression tests for the
 2026-12-28 adversarial bug check (six bugs: run failures crashing
 with exit 1, duplicate names collapsing in diff, malformed
 snapshots crashing diff, silently widening policy entries,
-non-string policy values, cross-policy diffs).
+non-string policy values, cross-policy diffs). The final class
+covers the 2027-01-01 second hardening pass over that check's
+sharp-edges list (empty-dir green gate, usage errors exiting 2,
+BOM / invalid-UTF-8 policy and snapshot files, --ci silently
+losing to --format json, duplicate and unknown policy keys).
 """
 
 from __future__ import annotations
@@ -570,6 +574,127 @@ class TeamCliTests(unittest.TestCase):
         self.assertEqual(code, 0)
         lines = audit.read_text(encoding="utf-8").splitlines()
         self.assertEqual(len(lines), 1, "only the check run was given the audit log")
+
+
+class HardeningPass2Tests(unittest.TestCase):
+    """Second hardening pass (2027-01-01): the sharp edges left
+    over from the 2026-12-28 bug check — an empty skills directory
+    passing the gate green, argparse usage errors exiting 2 (the
+    gate's BLOCK code), BOM-prefixed and invalid-UTF-8 policy /
+    snapshot files, --format json silently overriding --ci, and
+    duplicate or unknown policy keys accepted silently."""
+
+    def setUp(self):
+        self.tmp = Path(tempfile.mkdtemp(prefix="skillsentry-team-"))
+        self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.skills = make_skills_dir({"wordcount": BENIGN})
+        self.addCleanup(shutil.rmtree, self.skills.parent, True)
+        _policy, self.policy_path = write_policy(self.tmp, {
+            "format": "skillsentry-policy/1", "allow": ["wordcount"],
+            "block": []})
+
+    def run_cli(self, argv) -> int:
+        with contextlib.redirect_stdout(io.StringIO()), \
+                contextlib.redirect_stderr(io.StringIO()):
+            return cli.main(argv)
+
+    # -- file decoding: BOM accepted, bad UTF-8 a plain error ----
+
+    def test_bom_policy_loads(self):
+        path = self.tmp / "bom-policy.json"
+        path.write_bytes(b"\xef\xbb\xbf" + json.dumps({
+            "format": "skillsentry-policy/1", "allow": ["wordcount"],
+            "block": []}).encode("utf-8"))
+        policy = load_policy(path)
+        self.assertEqual(policy_status(policy, "wordcount", None), "allowed")
+
+    def test_bom_snapshot_loads(self):
+        record = build_verdict_record(engine(), self.skills, now=NOW)
+        path = self.tmp / "bom-verdicts.json"
+        path.write_bytes(b"\xef\xbb\xbf" + json.dumps(record).encode("utf-8"))
+        loaded = load_verdict_record(path)
+        self.assertEqual(loaded["skills"][0]["name"], "wordcount")
+
+    def test_invalid_utf8_policy_is_a_plain_error(self):
+        path = self.tmp / "bad-policy.json"
+        path.write_bytes(b'{"format": "skillsentry-policy/1", '
+                         b'"allow": ["\xff"], "block": []}')
+        with self.assertRaises(ValueError) as ctx:
+            load_policy(path)
+        self.assertIn("not valid UTF-8", str(ctx.exception))
+
+    def test_invalid_utf8_snapshot_is_a_plain_error(self):
+        path = self.tmp / "bad-verdicts.json"
+        path.write_bytes(b'{"format": "skillsentry-verdicts/1", '
+                         b'"skills": ["\xff"]}')
+        with self.assertRaises(ValueError) as ctx:
+            load_verdict_record(path)
+        self.assertIn("not valid UTF-8", str(ctx.exception))
+
+    # -- policy document shape ------------------------------------
+
+    def test_unknown_top_level_policy_key_rejected(self):
+        path = self.tmp / "typo-policy.json"
+        path.write_text(json.dumps({
+            "format": "skillsentry-policy/1", "allow": ["wordcount"],
+            "block": [], "coment": "a typo"}), encoding="utf-8")
+        with self.assertRaises(ValueError) as ctx:
+            load_policy(path)
+        self.assertIn("unknown field", str(ctx.exception))
+
+    def test_duplicate_json_key_rejected(self):
+        path = self.tmp / "dup-policy.json"
+        path.write_text('{"format": "skillsentry-policy/1", '
+                        '"allow": ["nope"], "allow": ["wordcount"], '
+                        '"block": []}', encoding="utf-8")
+        with self.assertRaises(ValueError) as ctx:
+            load_policy(path)
+        self.assertIn("duplicate key", str(ctx.exception))
+
+    def test_duplicate_entries_collapse(self):
+        path = self.tmp / "dup-entry-policy.json"
+        path.write_text(json.dumps({
+            "format": "skillsentry-policy/1",
+            "allow": ["wordcount", "wordcount"],
+            "block": [{"name": "ssh-stealer"}, {"name": "ssh-stealer"}]}),
+            encoding="utf-8")
+        policy = load_policy(path)
+        self.assertEqual(policy["allow"], [{"name": "wordcount"}])
+        self.assertEqual(policy["block"], [{"name": "ssh-stealer"}])
+
+    # -- the gate itself ------------------------------------------
+
+    def test_empty_skills_dir_check_is_a_failed_run(self):
+        empty = make_skills_dir({})
+        self.addCleanup(shutil.rmtree, empty.parent, True)
+        policy = load_policy(self.policy_path)
+        with self.assertRaises(ValueError) as ctx:
+            run_team_check(engine(), empty, policy=policy,
+                           policy_path=self.policy_path, now=NOW)
+        self.assertIn("no skills found", str(ctx.exception))
+        code = self.run_cli(["team", "check", str(empty),
+                             "--policy", str(self.policy_path)])
+        self.assertEqual(code, 3)
+
+    def test_usage_error_exits_3_not_2(self):
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as ctx:
+                cli.main(["team", "check", str(self.skills)])
+        self.assertEqual(ctx.exception.code, 3)
+        with contextlib.redirect_stderr(io.StringIO()):
+            with self.assertRaises(SystemExit) as ctx:
+                cli.main(["team", "bogus"])
+        self.assertEqual(ctx.exception.code, 3)
+
+    def test_ci_and_format_json_cannot_combine(self):
+        code = self.run_cli(["team", "check", str(self.skills),
+                             "--policy", str(self.policy_path),
+                             "--ci", "--format", "json"])
+        self.assertEqual(code, 3)
+        # --ci on its own still works and stays the compact form.
+        code = self.run_cli(["team", "check", str(self.skills),
+                             "--policy", str(self.policy_path), "--ci"])
+        self.assertEqual(code, 0)
 
 
 if __name__ == "__main__":

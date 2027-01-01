@@ -43,12 +43,24 @@ from .watch import watch as run_watch
 _VERDICT_EXIT = {"PASS": 0, "CAUTION": 1, "BLOCK": 2}
 
 
+class _Parser(argparse.ArgumentParser):
+    """Argparse with the house exit-code convention: a usage
+    error exits 3, never argparse's default 2. In the team gate
+    2 means BLOCK, so a CI job must not read a mistyped command
+    line as a blocked skill. Subparsers inherit this class."""
+
+    def error(self, message):  # noqa: D102 - argparse hook
+        self.print_usage(sys.stderr)
+        print(f"{self.prog}: error: {message}", file=sys.stderr)
+        raise SystemExit(3)
+
+
 def _emit(report: dict, fmt: str) -> None:
     print(render_json(report) if fmt == "json" else render_text(report))
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(
+    parser = _Parser(
         prog="skillsentry",
         description="Verified remediation for AI-agent skills and MCP configs, "
                     "on top of the unchanged SkillScan engine.")
@@ -174,6 +186,15 @@ def main(argv: list[str] | None = None) -> int:
 
         engine = locate_engine()
         if args.command == "team":
+            if (args.team_command == "check" and args.ci
+                    and args.format == "json"):
+                # --ci IS the compact text form; silently letting
+                # JSON win would hide the gate's summary line from
+                # the CI log the operator asked for.
+                print("error: --ci and --format json cannot be combined "
+                      "(--ci is the compact text form); drop one of them",
+                      file=sys.stderr)
+                return 3
             policy = load_policy(Path(args.policy)) if getattr(args, "policy", None) else None
             policy_path = Path(args.policy) if getattr(args, "policy", None) else None
             audit_log = Path(args.audit_log) if getattr(args, "audit_log", None) else None
