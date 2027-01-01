@@ -149,13 +149,76 @@ are commit
 ("Fix six team-layer bugs found by adversarial bug check"), and
 the tests themselves are in <code>tests/test_team.py</code>.</p>
 
+<h2>2027-01-01 — Team layer: second adversarial pass, six sharp edges fixed</h2>
+
+<p><strong>Versions:</strong> SkillSentry 0.3.0 (the current
+published release; the fixes in this entry are on
+<code>main</code> and not yet in a published release), pinned
+SkillScan engine 0.10.8. <strong>What was measured:</strong> the
+team layer was probed adversarially a second time, against the
+six sharp edges the 2026-12-28 bug check had recorded alongside
+its six bugs: an empty skills directory, command-usage errors,
+policy and snapshot files saved with a UTF-8 byte-order mark,
+policy and snapshot files whose bytes are not valid UTF-8, the
+<code>--ci</code> and <code>--format json</code> flags combined,
+and duplicate or unknown keys in a policy file. Each edge was
+first reproduced with real CLI runs against the 0.3.0 code, then
+re-probed after the fix.</p>
+
+<p><strong>Result:</strong> all six edges were reproduced, and
+all six are fixed, each with regression tests:</p>
+
+<ol>
+  <li>An empty skills directory passed the gate green:
+  <code>team check</code> reported “0 scanned” and exited 0. It
+  now exits 3 with a plain error — a check that scans nothing has
+  not run. (Snapshotting an empty directory is unchanged;
+  recording an empty set is legitimate.)</li>
+  <li>Command-usage errors (a missing required flag, an unknown
+  command) exited 2 — the same code the gate defines as “a blocked
+  skill is present or any verdict is BLOCK”. They now exit 3, the
+  documented usage-error code, for every command.</li>
+  <li>A policy or snapshot file saved with a UTF-8 byte-order
+  mark was rejected as “not valid JSON”. Both loaders now accept
+  the mark; files without one are read exactly as before.</li>
+  <li>A policy or snapshot file whose bytes are not valid UTF-8
+  failed with a bare codec message naming no file. It now exits 3
+  with a plain error naming the file.</li>
+  <li><code>team check --ci --format json</code> silently printed
+  JSON — the compact gate line the operator asked for never
+  appeared. The combination is now refused up front with exit 3;
+  each flag alone is unchanged.</li>
+  <li>Duplicate and unknown policy keys were accepted silently: a
+  repeated key loaded with the last value winning, and a
+  misspelled top-level field was ignored. Both are now rejected
+  with exit 3 and a message naming the key. Exact duplicate
+  entries in a policy's allow/block lists are collapsed at load,
+  which changes nothing about what matches.</li>
+</ol>
+
+<p>The test suite grew from <strong>118 tests</strong> to
+<strong>128 tests</strong>, all passing, and every probe was
+re-run against the fixed code. Two behaviours were probed and
+deliberately left unchanged, because they are documented
+semantics: every immediate subdirectory of the skills folder
+counts as a skill, and policy matching is exact and
+case-sensitive.</p>
+
+<p><strong>Evidence:</strong> the fixes and their regression
+tests are commit
+<a href="https://github.com/RakTikoo/skillsentry/commit/0a57eb536fe991e9cf253278a3bf9a5b985e5839">0a57eb5</a>
+(“team layer hardening: six sharp edges fixed, suite 128”), and
+the tests themselves are in <code>tests/test_team.py</code>.</p>
+
 <footer>
 SkillSentry by RakTikoo —
 <a href="https://github.com/RakTikoo/skillsentry">github.com/RakTikoo/skillsentry</a>.
 Headline measurement:
 <a href="proof.html">the proof page</a>. Current versions on
-<code>main</code>: SkillSentry 0.2.4, pinned SkillScan engine
-0.10.8, test suite 118 tests.
+<code>main</code>: SkillSentry 0.3.0 (published release), with
+the 2027-01-01 hardening fixes on <code>main</code> and not yet
+in a published release; pinned SkillScan engine 0.10.8, test
+suite 128 tests.
 </footer>
 
 </body>
