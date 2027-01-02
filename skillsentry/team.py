@@ -687,6 +687,8 @@ def render_snapshot_html(record: dict) -> str:
                "what was scanned — not that a skill is safe.</p>")
     out.append("<p>SkillSentry is free and open source (MIT): "
                "https://github.com/RakTikoo/skillsentry</p>")
+    out.append("<p><small>Checked by <a href=\"https://raktikoo.github.io/"
+               "tools/skillsentry/\">SkillSentry</a></small></p>")
     out.append("</body></html>")
     return "\n".join(out) + "\n"
 
@@ -729,6 +731,8 @@ def render_diff_html(report: dict) -> str:
                f"{s['added']} added, {s['removed']} removed.</p>")
     out.append("<p>SkillSentry is free and open source (MIT): "
                "https://github.com/RakTikoo/skillsentry</p>")
+    out.append("<p><small>Checked by <a href=\"https://raktikoo.github.io/"
+               "tools/skillsentry/\">SkillSentry</a></small></p>")
     out.append("</body></html>")
     return "\n".join(out) + "\n"
 
