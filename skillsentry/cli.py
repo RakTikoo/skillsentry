@@ -11,8 +11,8 @@
   skillsentry verify-badge <attestation-file> [--skill PATH] [--store DIR]
   skillsentry mcp                               (MCP server on stdio; also: skillsentry-mcp)
   skillsentry team check <skills-dir> --policy FILE [--ci] [--audit-log FILE]
-  skillsentry team snapshot <skills-dir> --out FILE [--policy FILE] [--audit-log FILE]
-  skillsentry team diff <skills-dir> --against FILE [--policy FILE] [--audit-log FILE]
+  skillsentry team snapshot <skills-dir> --out FILE [--policy FILE] [--audit-log FILE] [--html FILE]
+  skillsentry team diff <skills-dir> --against FILE [--policy FILE] [--audit-log FILE] [--format text|json|html]
 
 Exit codes follow the engine: 0 PASS, 1 CAUTION, 2 BLOCK, 3 usage /
 engine error. The original tree is never edited; remediation writes
@@ -36,7 +36,8 @@ from .pipeline import remediate_skill, scan_skill
 from .remediate import Evidence
 from .report import render_json, render_text
 from .team import (build_verdict_record, diff_verdicts, load_policy,
-                   load_verdict_record, render_diff_text, render_team_ci,
+                   load_verdict_record, render_diff_html, render_diff_text,
+                   render_snapshot_html, render_team_ci,
                    render_team_text, run_team_check)
 from .watch import watch as run_watch
 
@@ -149,6 +150,7 @@ def main(argv: list[str] | None = None) -> int:
                          "(skillsentry-verdicts/1) for later diffing")
     p_tsnap.add_argument("path", help="directory whose subdirectories are installed skills")
     p_tsnap.add_argument("--out", required=True, help="verdict record file to write")
+    p_tsnap.add_argument("--html", help="also write a self-contained HTML view of the snapshot to this file")
     p_tsnap.add_argument("--policy", help="skillsentry-policy/1 JSON file (optional)")
     p_tsnap.add_argument("--audit-log", help="append a skillsentry-audit/1 record to this file")
 
@@ -158,7 +160,7 @@ def main(argv: list[str] | None = None) -> int:
     p_tdiff.add_argument("--against", required=True, help="snapshot file from `team snapshot`")
     p_tdiff.add_argument("--policy", help="skillsentry-policy/1 JSON file (optional)")
     p_tdiff.add_argument("--audit-log", help="append a skillsentry-audit/1 record to this file")
-    p_tdiff.add_argument("--format", choices=("text", "json"), default="text")
+    p_tdiff.add_argument("--format", choices=("text", "json", "html"), default="text")
 
     args = parser.parse_args(argv)
     store = Path(args.store) if getattr(args, "store", None) else default_store()
@@ -219,6 +221,12 @@ def main(argv: list[str] | None = None) -> int:
                 out.parent.mkdir(parents=True, exist_ok=True)
                 out.write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
                 print(f"Recorded {len(record['skills'])} verdict(s) to {out}")
+                if getattr(args, "html", None):
+                    html_out = Path(args.html)
+                    html_out.parent.mkdir(parents=True, exist_ok=True)
+                    html_out.write_text(render_snapshot_html(record),
+                                        encoding="utf-8")
+                    print(f"Wrote HTML snapshot view to {html_out}")
                 if audit_error:
                     print(f"error: {audit_error}", file=sys.stderr)
                     return 3
@@ -228,6 +236,7 @@ def main(argv: list[str] | None = None) -> int:
                 report = diff_verdicts(engine, Path(args.path), baseline, policy=policy,
                                        policy_path=policy_path, audit_log=audit_log)
                 print(render_json(report) if args.format == "json"
+                      else render_diff_html(report) if args.format == "html"
                       else render_diff_text(report))
                 if report.get("audit_error"):
                     print(f"error: {report['audit_error']}", file=sys.stderr)

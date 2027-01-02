@@ -619,6 +619,120 @@ def render_team_ci(report: dict) -> str:
     return "\n".join(lines)
 
 
+# ------------------------------------------------------- HTML rendering
+#
+# Shareable, self-contained HTML views of a snapshot and of a diff
+# (the blueprintcheck pattern): one file a team lead can hand to
+# someone — these skills, these verdicts, this policy — with the
+# date and the tool/engine versions that produced it. Only names
+# are shown for the skills directory and the policy file (their
+# final path component), never a full local path.
+
+import html as _html
+
+
+def _esc(text) -> str:
+    return _html.escape(str(text), quote=True)
+
+
+def _base(path) -> str:
+    return Path(str(path)).name if path else "none"
+
+
+_HTML_STYLE = (
+    "<style>body{font:15px/1.55 -apple-system,'Segoe UI',Roboto,"
+    "Helvetica,Arial,sans-serif;max-width:820px;margin:24px auto;"
+    "padding:0 16px;color:#1c2733}"
+    "table{border-collapse:collapse;width:100%}"
+    "td,th{border:1px solid #d4dde4;padding:6px 8px;text-align:left;"
+    "vertical-align:top}"
+    ".PASS{color:#1d7a3a}.CAUTION{color:#9a6a00}.BLOCK{color:#b3261e}"
+    "</style>")
+
+
+def _html_head(title: str) -> list[str]:
+    return ["<!DOCTYPE html>", '<html lang="en"><head><meta charset="utf-8">',
+            f"<title>{_esc(title)}</title>", _HTML_STYLE, "</head><body>"]
+
+
+def render_snapshot_html(record: dict) -> str:
+    """HTML view of a skillsentry-verdicts/1 snapshot record (the
+    dict `build_verdict_record` returns / `team snapshot` writes)."""
+    from . import __version__ as _sentry_version
+    skills = record["skills"]
+    counts = {v: sum(1 for s in skills if s["verdict"] == v)
+              for v in _VERDICT_VALUES}
+    out = _html_head("SkillSentry team snapshot")
+    out.append("<h1>SkillSentry team snapshot</h1>")
+    out.append(
+        f"<p>Recorded { _esc(record['recorded'])} by SkillSentry "
+        f"{_sentry_version} (scan engine: {_esc(record['engine']['name'])} "
+        f"{_esc(record['engine']['version'])}, unchanged). This file is "
+        "self-contained: the skill set, its verdicts, and the policy "
+        "they were judged under.</p>")
+    out.append(f"<p>Skills directory: <code>"
+               f"{_esc(_base(record['skills_dir']))}</code> — "
+               f"{len(skills)} skill(s). Policy: <code>"
+               f"{_esc(_base(record.get('policy')))}</code></p>")
+    out.append("<table><tr><th>Skill</th><th>Verdict</th>"
+               "<th>Policy status</th></tr>")
+    for s in skills:
+        out.append(f"<tr><td>{_esc(s['name'])}</td>"
+                   f"<td class=\"{s['verdict']}\">{s['verdict']}</td>"
+                   f"<td>{_esc(s['policy'])}</td></tr>")
+    out.append("</table>")
+    out.append(f"<p>Summary: {counts['PASS']} PASS, {counts['CAUTION']} "
+               f"CAUTION, {counts['BLOCK']} BLOCK.</p>")
+    out.append("<p>A PASS means no known-bad patterns were found in "
+               "what was scanned — not that a skill is safe.</p>")
+    out.append("<p>SkillSentry is free and open source (MIT): "
+               "https://github.com/RakTikoo/skillsentry</p>")
+    out.append("</body></html>")
+    return "\n".join(out) + "\n"
+
+
+def render_diff_html(report: dict) -> str:
+    """HTML view of a team diff report (the dict `diff_verdicts`
+    returns)."""
+    from . import __version__ as _sentry_version
+    out = _html_head("SkillSentry team diff")
+    out.append("<h1>SkillSentry team diff</h1>")
+    out.append(
+        f"<p>Recorded {_esc(report['recorded'])} by SkillSentry "
+        f"{_sentry_version} (scan engine: {_esc(report['engine']['name'])} "
+        f"{_esc(report['engine']['version'])}, unchanged), against a "
+        f"snapshot recorded {_esc(report['baseline_recorded'])}. This "
+        "file is self-contained: what changed, per skill, and the "
+        "policy both sides were judged under.</p>")
+    out.append(f"<p>Skills directory: <code>"
+               f"{_esc(_base(report['skills_dir']))}</code>. Policy: "
+               f"<code>{_esc(_base(report.get('policy')))}</code></p>")
+    out.append("<table><tr><th>Skill</th><th>Change</th><th>Verdict</th>"
+               "<th>Policy status</th></tr>")
+    for c in report["changes"]:
+        if c["change"] == "changed":
+            verdict = f"{c['verdict_before']} -&gt; {c['verdict_after']}"
+            policy = f"{c['policy_before']} -&gt; {c['policy_after']}"
+            cls = c["verdict_after"]
+        else:
+            verdict = _esc(c["verdict"])
+            policy = _esc(c["policy"])
+            cls = c["verdict"]
+        out.append(f"<tr><td>{_esc(c['name'])}</td>"
+                   f"<td>{c['change'].upper()}</td>"
+                   f"<td class=\"{cls}\">{verdict}</td>"
+                   f"<td>{policy}</td></tr>")
+    out.append("</table>")
+    s = report["summary"]
+    out.append(f"<p>Summary: {s['compared']} compared — "
+               f"{s['unchanged']} unchanged, {s['changed']} changed, "
+               f"{s['added']} added, {s['removed']} removed.</p>")
+    out.append("<p>SkillSentry is free and open source (MIT): "
+               "https://github.com/RakTikoo/skillsentry</p>")
+    out.append("</body></html>")
+    return "\n".join(out) + "\n"
+
+
 def render_diff_text(report: dict) -> str:
     lines: list[str] = []
     lines.append(f"SkillSentry team diff — {report['skills_dir']}")

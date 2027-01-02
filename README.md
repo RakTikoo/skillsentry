@@ -104,8 +104,8 @@ skillsentry revoke <attestation-id> --by NAME --reason TEXT
 skillsentry verify-badge <attestation-file> [--skill DIR]
 skillsentry mcp                               # MCP server on stdio (or: skillsentry-mcp)
 skillsentry team check <skills-dir> --policy FILE [--ci] [--audit-log FILE]
-skillsentry team snapshot <skills-dir> --out FILE [--policy FILE] [--audit-log FILE]
-skillsentry team diff <skills-dir> --against FILE [--policy FILE] [--audit-log FILE]
+skillsentry team snapshot <skills-dir> --out FILE [--policy FILE] [--audit-log FILE] [--html FILE]
+skillsentry team diff <skills-dir> --against FILE [--policy FILE] [--audit-log FILE] [--format text|json|html]
 ```
 
 ## Use it as an MCP server
@@ -237,7 +237,10 @@ reported, and the run exits **3** — a failed run never looks
 like a passed gate, and never crashes with a traceback.
 
 **Pinned verdict history.** `team snapshot --out FILE` records
-the set's verdicts (`skillsentry-verdicts/1`). A later
+the set's verdicts (`skillsentry-verdicts/1`); `--html FILE`
+also writes a self-contained HTML view of the snapshot — these
+skills, these verdicts, this policy — a page a team lead can
+hand to someone. A later
 `team diff --against FILE` re-scans and reports per skill:
 unchanged, verdict changed (old → new), policy status changed,
 added, or removed. Diff exits **2** when a skill changed to
@@ -252,7 +255,9 @@ diff refuses to run when the snapshot was recorded under a
 different policy than the diff's own: policy statuses are only
 comparable under one policy, so the run fails with a plain
 message (exit **3**) instead of reporting policy-driven
-"changes".
+"changes". `team diff --format html` renders the same diff as a
+self-contained HTML page, in the same shareable shape as the
+snapshot view.
 
 The hard rules below apply unchanged through this layer: the
 policy can report a BLOCK, never clear one; an unlisted or

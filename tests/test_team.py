@@ -30,7 +30,8 @@ from pathlib import Path
 from skillsentry import cli
 from skillsentry.team import (build_verdict_record, diff_verdicts,
                               load_policy, load_verdict_record,
-                              policy_status, render_team_ci,
+                              policy_status, render_diff_html,
+                              render_snapshot_html, render_team_ci,
                               run_team_check)
 from tests.helpers import engine
 
@@ -695,6 +696,53 @@ class HardeningPass2Tests(unittest.TestCase):
         code = self.run_cli(["team", "check", str(self.skills),
                              "--policy", str(self.policy_path), "--ci"])
         self.assertEqual(code, 0)
+
+
+class HtmlViewTests(unittest.TestCase):
+    """The shareable HTML views of a snapshot and a diff: one
+    self-contained page each — skills, verdicts, policy, date and
+    versions — with no full local path anywhere in the page."""
+
+    def setUp(self):
+        self.skills = make_skills_dir({"wordcount": BENIGN})
+        self.record = build_verdict_record(engine(), self.skills, now=NOW)
+
+    def test_snapshot_html(self):
+        page = render_snapshot_html(self.record)
+        self.assertIn("<!DOCTYPE html>", page)
+        self.assertIn("wordcount", page)
+        self.assertIn("PASS", page)
+        self.assertIn("2026-12-28", page)
+        self.assertNotIn(str(self.skills), page)
+
+    def test_diff_html(self):
+        report = diff_verdicts(engine(), self.skills, self.record, now=NOW)
+        page = render_diff_html(report)
+        self.assertIn("<!DOCTYPE html>", page)
+        self.assertIn("wordcount", page)
+        self.assertIn("UNCHANGED", page)
+        self.assertNotIn(str(self.skills), page)
+
+    def test_snapshot_cli_html_out(self):
+        out = self.skills.parent / "snap.json"
+        page_path = self.skills.parent / "snap.html"
+        with contextlib.redirect_stdout(io.StringIO()):
+            code = cli.main(["team", "snapshot", str(self.skills),
+                             "--out", str(out), "--html", str(page_path)])
+        self.assertEqual(code, 0)
+        self.assertIn("wordcount", page_path.read_text(encoding="utf-8"))
+
+    def test_diff_cli_format_html(self):
+        out = self.skills.parent / "snap.json"
+        with contextlib.redirect_stdout(io.StringIO()):
+            cli.main(["team", "snapshot", str(self.skills),
+                      "--out", str(out)])
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            code = cli.main(["team", "diff", str(self.skills),
+                             "--against", str(out), "--format", "html"])
+        self.assertEqual(code, 0)
+        self.assertIn("<!DOCTYPE html>", buf.getvalue())
 
 
 if __name__ == "__main__":
