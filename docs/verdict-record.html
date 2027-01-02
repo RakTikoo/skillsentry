@@ -210,15 +210,49 @@ tests are commit
 (“team layer hardening: six sharp edges fixed, suite 128”), and
 the tests themselves are in <code>tests/test_team.py</code>.</p>
 
+<h2>2027-01-01 — Shareable HTML views for team snapshots and diffs</h2>
+
+<p><strong>Versions:</strong> SkillSentry 0.3.0 (published
+release), pinned SkillScan engine 0.10.8. The change is on
+<code>main</code> and not yet in a published release.</p>
+
+<p><strong>What was added:</strong> the team layer's two
+handover artefacts are now renderable as pages a team lead can
+hand to someone. <code>team snapshot --html FILE</code> writes
+a self-contained HTML view of the snapshot beside the
+<code>skillsentry-verdicts/1</code> record, and
+<code>team diff --format html</code> renders a diff the same
+way: these skills, these verdicts, this policy, with the date
+and the SkillSentry and engine versions that produced the page.
+Only the final component of the skills-directory and policy
+paths is shown — a page meant for handing over carries no full
+local path. The scanner, policy matching, snapshot format and
+diff semantics are unchanged.</p>
+
+<p><strong>Result:</strong> the test suite grew from
+<strong>128 tests</strong> to <strong>132 tests</strong>, all
+passing (four new tests cover the snapshot page, the diff page,
+and both CLI routes, including the no-full-path rule). A real
+snapshot and diff were produced from a two-skill set (one PASS,
+one BLOCK) and the pages checked by hand.</p>
+
+<p><strong>Evidence:</strong> the addition and its tests are
+commit
+<a href="https://github.com/RakTikoo/skillsentry/commit/8c54bc5ce14e1d1ef2e3b6229a70e3a0ca0676a5">8c54bc5</a>
+(“Team layer: shareable HTML views of a snapshot and a diff”),
+and the tests are in <code>tests/test_team.py</code>
+(<code>HtmlViewTests</code>).</p>
+
 <footer>
 SkillSentry by RakTikoo —
 <a href="https://github.com/RakTikoo/skillsentry">github.com/RakTikoo/skillsentry</a>.
 Headline measurement:
 <a href="proof.html">the proof page</a>. Current versions on
 <code>main</code>: SkillSentry 0.3.0 (published release), with
-the 2027-01-01 hardening fixes on <code>main</code> and not yet
+the 2027-01-01 hardening fixes and the shareable HTML team
+views on <code>main</code> and not yet
 in a published release; pinned SkillScan engine 0.10.8, test
-suite 128 tests.
+suite 132 tests.
 </footer>
 
 </body>
