@@ -6,6 +6,13 @@
 
 A scanner flags one of your AI-agent skills as risky — then the work starts. SkillSentry fixes the small mechanical problems it can prove (an unpinned fetch, a secret committed by mistake, an MCP tool declared far broader than the code needs), re-runs the unchanged SkillScan on the fixed copy to prove the problem is gone, and pins the vetted version.
 
+![SkillSentry scanning and remediating a sample skill](docs/demo.gif)
+
+*A real run, recorded as it happened: `skillsentry scan` and
+`skillsentry remediate` on the shell-automation sample skill (a
+CAUTION fixture from the SkillScan samples). Its findings are
+flag-only, so nothing is patched and the verdict stays CAUTION.*
+
 **Measured results, method, and limits:** https://raktikoo.github.io/skillsentry/proof.html
 
 **Web page:** https://raktikoo.github.io/tools/skillsentry/
